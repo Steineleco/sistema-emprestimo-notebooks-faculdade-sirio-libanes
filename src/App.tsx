@@ -162,7 +162,9 @@ function MainApp() {
           />
         )}
 
-        {activeTab === 'devolucao' && role === 'tecnico' && <TechnicianReturnView />}
+        {activeTab === 'devolucao' && role === 'tecnico' && (
+          <TechnicianReturnView notifications={notifications} loans={loans} />
+        )}
         {activeTab === 'devolucao' && role === 'ADM' && <ReturnChecklistTab loans={loans} />}
 
         {activeTab === 'inventario' && role === 'ADM' && (
