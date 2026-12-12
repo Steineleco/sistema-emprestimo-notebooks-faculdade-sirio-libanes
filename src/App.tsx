@@ -68,12 +68,13 @@ function MainApp() {
     if (role === 'ADM') setActiveTab((prev) => (prev === 'solicitacao' ? 'dashboard' : prev));
   }, [role]);
 
-  // Auto-seed initial notebooks on first load if empty
+  // Auto-seed initial notebooks on first load if empty (só ADM)
   useEffect(() => {
+    if (role !== 'ADM') return;
     seedInitialNotebooksIfEmpty().catch((err) =>
       console.warn('Auto seed notice:', err)
     );
-  }, []);
+  }, [role]);
 
   // Subscribe all notebooks
   useEffect(() => {
@@ -83,8 +84,9 @@ function MainApp() {
     return () => unsub();
   }, []);
 
-  // Subscribe all loans
+  // Subscribe all loans (equipe: ADM e técnico; gera alertas de atraso)
   useEffect(() => {
+    if (role !== 'ADM' && role !== 'tecnico') return;
     const unsub = subscribeAllLoans((list) => {
       setLoans(list);
       // Dispara verificação automática em segundo plano para alertas
@@ -93,18 +95,20 @@ function MainApp() {
       }
     });
     return () => unsub();
-  }, []);
+  }, [role]);
 
-  // Subscribe all notifications
+  // Subscribe all notifications (alertas para técnico e ADM)
   useEffect(() => {
+    if (role !== 'ADM' && role !== 'tecnico') return;
     const unsub = subscribeNotifications((list) => {
       setNotifications(list);
     });
     return () => unsub();
-  }, []);
+  }, [role]);
 
-  // Subscribe all audit logs
+  // Subscribe all audit logs (só ADM)
   useEffect(() => {
+    if (role !== 'ADM') return;
     const unsub = subscribeAuditLogs((list) => {
       setAuditLogs(list);
       // Auto seed initial audit logs if collection is empty
@@ -113,7 +117,7 @@ function MainApp() {
       }
     });
     return () => unsub();
-  }, [loans, notebooks]);
+  }, [role, loans, notebooks]);
 
   // Visitante e aluno: somente o autoatendimento de solicitação.
   if (loading) {
