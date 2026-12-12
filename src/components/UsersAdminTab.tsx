@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Trash2, Users } from 'lucide-react';
+import { Loader2, Trash2, UserPlus, Users } from 'lucide-react';
 import {
   listRegisteredUsers,
   deleteRegisteredUser,
+  registerTecnico,
   RegisteredUser,
 } from '../services/userService';
 import { ADM_MASTER_EMAIL } from '../context/AuthContext';
@@ -16,6 +17,48 @@ export const UsersAdminTab: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [tecnicoFormOpen, setTecnicoFormOpen] = useState(false);
+  const [tecnicoNome, setTecnicoNome] = useState('');
+  const [tecnicoEmail, setTecnicoEmail] = useState('');
+  const [tecnicoSenha, setTecnicoSenha] = useState('');
+  const [tecnicoWhatsapp, setTecnicoWhatsapp] = useState('');
+  const [savingTecnico, setSavingTecnico] = useState(false);
+  const [tecnicoNotice, setTecnicoNotice] = useState<string | null>(null);
+
+  const handleRegisterTecnico = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTecnico(true);
+    setTecnicoNotice(null);
+    setError(null);
+    try {
+      await registerTecnico({
+        nome: tecnicoNome,
+        email: tecnicoEmail,
+        senha: tecnicoSenha,
+        whatsapp: tecnicoWhatsapp,
+      });
+      setTecnicoNotice(`Técnico ${tecnicoNome.trim()} cadastrado. Ele já pode entrar com o e-mail e a senha definidos.`);
+      setTecnicoNome('');
+      setTecnicoEmail('');
+      setTecnicoSenha('');
+      setTecnicoWhatsapp('');
+      setTecnicoFormOpen(false);
+      await load();
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      setError(
+        code.includes('email-already-in-use')
+          ? 'Este e-mail já tem cadastro no sistema.'
+          : code.includes('weak-password')
+            ? 'Senha fraca: use pelo menos 6 caracteres.'
+            : code.includes('invalid-email')
+              ? 'E-mail inválido.'
+              : 'Não foi possível cadastrar o técnico. Tente de novo.'
+      );
+    } finally {
+      setSavingTecnico(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -64,7 +107,48 @@ export const UsersAdminTab: React.FC = () => {
           <span className="text-xs bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full font-bold">
             {users.length}
           </span>
+          <button
+            onClick={() => setTecnicoFormOpen((v) => !v)}
+            className="ml-auto px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2 whitespace-nowrap"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Cadastrar Técnico</span>
+          </button>
         </div>
+        {tecnicoNotice && (
+          <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm rounded-xl px-3 py-2 mb-4">
+            {tecnicoNotice}
+          </div>
+        )}
+        {tecnicoFormOpen && (
+          <form onSubmit={handleRegisterTecnico} className="grid sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-4">
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-600">Nome do técnico *</span>
+              <input required value={tecnicoNome} onChange={(e) => setTecnicoNome(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Nome completo" />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-600">E-mail *</span>
+              <input required type="email" value={tecnicoEmail} onChange={(e) => setTecnicoEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="tecnico@faculdadesiriolibanes.org.br" />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-600">Senha inicial *</span>
+              <input required type="password" minLength={6} value={tecnicoSenha} onChange={(e) => setTecnicoSenha(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Mínimo 6 caracteres" />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-slate-600">WhatsApp</span>
+              <input value={tecnicoWhatsapp} onChange={(e) => setTecnicoWhatsapp(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="(11) 99999-9999" />
+            </label>
+            <div className="sm:col-span-2 flex gap-2">
+              <button type="submit" disabled={savingTecnico} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2">
+                {savingTecnico && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Salvar técnico</span>
+              </button>
+              <button type="button" onClick={() => setTecnicoFormOpen(false)} className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-slate-500 py-6">
             <Loader2 className="w-4 h-4 animate-spin" /> Carregando cadastros...
