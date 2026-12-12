@@ -119,7 +119,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="flex space-x-1 sm:space-x-2 py-2 overflow-x-auto scrollbar-none">
+        <nav className="flex flex-wrap gap-1 sm:gap-2 py-2">
           {role !== 'tecnico' && (
           <button
             onClick={() => setActiveTab('solicitacao')}
