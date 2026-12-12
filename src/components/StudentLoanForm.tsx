@@ -127,7 +127,7 @@ function maskWhatsApp(value: string): string {
 }
 
 export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) => {
-  const { profile, setRole } = useAuth();
+  const { profile } = useAuth();
 
   // Data atual (sempre a data atual para o empréstimo)
   const currentDateFormatted = new Date().toLocaleDateString('pt-BR');
@@ -692,7 +692,7 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
 
                 <button
                   type="button"
-                  onClick={() => setRole('aluno')}
+                  onClick={() => window.open(`${window.location.pathname}?aluno=true`, '_blank')}
                   className="px-3 py-2 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/40 font-bold rounded-xl text-xs transition flex items-center space-x-1.5 cursor-pointer"
                   title="Abrir a tela exclusiva do aluno conforme é exibida no QR Code"
                 >
