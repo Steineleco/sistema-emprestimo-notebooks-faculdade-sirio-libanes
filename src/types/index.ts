@@ -29,7 +29,7 @@ export interface Emprestimo {
   id: string; // Document ID (usually equals protocolo)
   protocolo: string; // NB-AAAAMMDD-NNNN
   nome: string;
-  ra: string; // 14 numeric digits
+  ra: string; // RA obrigatório, sem tamanho fixo
   curso: string;
   semestre: string;
   email: string; // @faculdadesiriolibanes.org.br

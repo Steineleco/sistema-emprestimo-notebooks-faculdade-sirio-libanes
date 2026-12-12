@@ -16,9 +16,6 @@ import {
   X,
   RefreshCw,
   Lock,
-  Layers,
-  Sparkles,
-  ExternalLink,
 } from 'lucide-react';
 import { BackupLog, Notebook, Emprestimo } from '../types';
 import {
@@ -88,7 +85,7 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
     setIsRunningBackup(true);
     try {
       const tecnicoNome = currentUser?.email || 'Administrador Geral (ADM)';
-      const { log, payload, jsonString } = await executeAdministrativeBackup(
+      const { log, jsonString } = await executeAdministrativeBackup(
         notebooks,
         loans,
         tecnicoNome

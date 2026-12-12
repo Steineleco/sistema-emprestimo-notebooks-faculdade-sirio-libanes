@@ -120,7 +120,7 @@ export const LoginModal: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="text-xs font-semibold text-slate-600">RA (opcional)</span>
-                  <input className={inputCls} value={ra} onChange={(e) => setRa(e.target.value.replace(/\D/g, '').slice(0, 14))} />
+                  <input className={inputCls} value={ra} onChange={(e) => setRa(e.target.value.replace(/\D/g, ''))} />
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-slate-600">Curso (opcional)</span>

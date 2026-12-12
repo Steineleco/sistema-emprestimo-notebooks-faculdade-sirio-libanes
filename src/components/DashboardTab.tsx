@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
-  Download,
   TrendingUp,
   AlertTriangle,
   Laptop,
@@ -12,13 +11,8 @@ import {
   Building,
   FileSpreadsheet,
   Printer,
-  Layers,
-  ArrowUpRight,
-  ShieldCheck,
   Search,
-  Filter,
   Cloud,
-  HardDrive,
   ChevronDown,
   FileText,
   Check,

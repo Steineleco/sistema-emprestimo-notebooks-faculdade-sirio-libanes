@@ -5,8 +5,6 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   CACHE_SIZE_UNLIMITED,
-  doc,
-  getDocFromServer,
   Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -32,17 +30,4 @@ try {
 }
 
 export const db = firestoreInstance;
-
-// Test server connection as mandated by Firebase skill
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase connection check: client is offline or network restricted.');
-    }
-  }
-}
-
-testConnection();
 

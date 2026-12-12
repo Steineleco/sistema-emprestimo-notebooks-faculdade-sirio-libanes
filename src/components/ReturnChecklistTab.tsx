@@ -2,22 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   Search,
   CheckSquare,
-  AlertTriangle,
-  Clock,
-  User,
   Laptop,
   CheckCircle2,
-  FileText,
-  RotateCcw,
-  ShieldAlert,
   Loader2,
-  Filter,
   Check,
-  Calendar,
   X,
   Wrench,
   QrCode,
-  Sparkles,
 } from 'lucide-react';
 import { Emprestimo, ChecklistDevolucao, NotebookStatus } from '../types';
 import { returnLoanTransaction } from '../services/emprestimoService';

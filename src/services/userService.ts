@@ -3,11 +3,9 @@ import {
   doc,
   getDocs,
   deleteDoc,
-  addDoc,
   query,
   where,
   limit,
-  serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { UserProfile } from '../types';
@@ -86,56 +84,3 @@ export async function deleteRegisteredUser(id: string): Promise<void> {
   await deleteDoc(doc(db, 'users', id));
 }
 
-export interface ReturnRequest {
-  protocolo: string;
-  tecnicoUid: string;
-  tecnicoNome: string;
-  tecnicoEmail: string;
-  observacoes?: string;
-}
-
-/**
- * O técnico não altera empréstimos: registra uma solicitação de devolução
- * para o ADM validar e concluir.
- */
-export async function createReturnRequest(req: ReturnRequest): Promise<string> {
-  const ref = await addDoc(collection(db, 'solicitacoes'), {
-    tipo: 'devolucao',
-    status: 'pendente',
-    protocolo: req.protocolo.trim().toUpperCase(),
-    tecnicoUid: req.tecnicoUid,
-    tecnicoNome: req.tecnicoNome,
-    tecnicoEmail: req.tecnicoEmail,
-    observacoes: req.observacoes || '',
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
-}
-
-export interface PendingRequest {
-  id: string;
-  tipo: string;
-  status: string;
-  protocolo: string;
-  tecnicoNome: string;
-  tecnicoEmail: string;
-  observacoes?: string;
-}
-
-export async function listPendingRequests(): Promise<PendingRequest[]> {
-  const snap = await getDocs(
-    query(collection(db, 'solicitacoes'), where('status', '==', 'pendente'), limit(100))
-  );
-  return snap.docs.map((d) => {
-    const data = d.data() as Record<string, unknown>;
-    return {
-      id: d.id,
-      tipo: String(data.tipo || ''),
-      status: String(data.status || ''),
-      protocolo: String(data.protocolo || ''),
-      tecnicoNome: String(data.tecnicoNome || ''),
-      tecnicoEmail: String(data.tecnicoEmail || ''),
-      observacoes: data.observacoes ? String(data.observacoes) : undefined,
-    };
-  });
-}

@@ -13,20 +13,15 @@ import {
   AlertTriangle,
   RotateCcw,
   PlusCircle,
-  FileText,
   Lock,
   Layers,
   ChevronDown,
   ChevronUp,
-  Wifi,
   WifiOff,
   Database,
   Cloud,
   FileDown,
   History,
-  Check,
-  Sparkles,
-  TrendingUp,
 } from 'lucide-react';
 import { AuditLog, AuditAction } from '../types';
 import {

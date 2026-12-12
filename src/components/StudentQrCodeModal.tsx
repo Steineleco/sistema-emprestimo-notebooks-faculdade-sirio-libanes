@@ -6,31 +6,16 @@ import {
   Printer,
   Copy,
   Check,
-  Sparkles,
-  Share2,
   Calendar,
-  Laptop,
   CheckCircle2,
   Camera,
   Upload,
   AlertCircle,
-  RefreshCw,
   ExternalLink,
-  Phone,
-  Mail,
-  GraduationCap,
-  BookOpen,
-  Layers,
-  ArrowRight,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { Notebook } from '../types';
-import {
-  REGISTERED_STUDENTS,
-  findStudentByName,
-  findStudentByRa,
-} from '../data/studentRegistry';
 
 export interface QrCodeLoanData {
   nome: string;
@@ -51,48 +36,6 @@ interface StudentQrCodeModalProps {
   onClose: () => void;
 }
 
-const PRESET_STUDENTS: Omit<QrCodeLoanData, 'dataEmprestimo'>[] = [
-  {
-    nome: 'Mariana Albuquerque Costa',
-    ra: '20241088420001',
-    curso: 'Medicina',
-    semestre: '5º Semestre',
-    hostname: 'FSL-NB-01',
-    email: 'mariana.costa@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 98123-4567',
-    status: 'EMPRESTADO',
-  },
-  {
-    nome: 'Lucas Henrique Silva',
-    ra: '20241045810002',
-    curso: 'Medicina',
-    semestre: '3º Semestre',
-    hostname: 'FSL-NB-03',
-    email: 'lucas.silva@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 98765-4321',
-    status: 'EMPRESTADO',
-  },
-  {
-    nome: 'Carolina Mendes de Oliveira',
-    ra: '20231099200003',
-    curso: 'Enfermagem',
-    semestre: '6º Semestre',
-    hostname: 'FSL-NB-05',
-    email: 'carolina.mendes@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 97654-3210',
-    status: 'EMPRESTADO',
-  },
-  {
-    nome: 'Gabriel Ramos Vasconcelos',
-    ra: '20251022140004',
-    curso: 'Biomedicina',
-    semestre: '2º Semestre',
-    hostname: 'FSL-NB-02',
-    email: 'gabriel.ramos@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 99887-6543',
-    status: 'EMPRESTADO',
-  },
-];
 
 export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
   initialData,
@@ -105,12 +48,12 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
   const currentDateIso = new Date().toISOString();
 
   // Estados dos 9 campos exigidos no QR Code
-  const [nome, setNome] = useState(initialData.nome || PRESET_STUDENTS[0].nome);
-  const [ra, setRa] = useState(initialData.ra || PRESET_STUDENTS[0].ra);
-  const [curso, setCurso] = useState(initialData.curso || PRESET_STUDENTS[0].curso);
-  const [semestre, setSemestre] = useState(initialData.semestre || PRESET_STUDENTS[0].semestre);
-  const [email, setEmail] = useState(initialData.email || PRESET_STUDENTS[0].email);
-  const [whatsapp, setWhatsapp] = useState(initialData.whatsapp || PRESET_STUDENTS[0].whatsapp);
+  const [nome, setNome] = useState(initialData.nome || '');
+  const [ra, setRa] = useState(initialData.ra || '');
+  const [curso, setCurso] = useState(initialData.curso || '');
+  const [semestre, setSemestre] = useState(initialData.semestre || '');
+  const [email, setEmail] = useState(initialData.email || '');
+  const [whatsapp, setWhatsapp] = useState(initialData.whatsapp || '');
 
   // Informe o F ou H do Notebook (Lista suspensa ou inserção manual)
   const [hostnameMode, setHostnameMode] = useState<'dropdown' | 'manual'>('dropdown');
@@ -179,17 +122,6 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
       .then((url) => setQrCodeDataUrl(url))
       .catch((err) => console.error('Erro ao gerar QR Code:', err));
   }, [nome, ra, curso, semestre, hostname, email, whatsapp]);
-
-  // Carrega modelo de preset rápido
-  const handleApplyPreset = (preset: (typeof PRESET_STUDENTS)[0]) => {
-    setNome(preset.nome);
-    setRa(preset.ra);
-    setCurso(preset.curso);
-    setSemestre(preset.semestre);
-    setEmail(preset.email);
-    setWhatsapp(preset.whatsapp);
-    if (preset.hostname) setHostname(preset.hostname);
-  };
 
   // Aplica dados diretamente no formulário do aluno
   const handleApplyToForm = (data?: QrCodeLoanData) => {
@@ -485,22 +417,6 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
             </button>
           </div>
 
-          {/* Atalhos de Demonstração Rápidos */}
-          {activeTab === 'gerador' && (
-            <div className="hidden sm:flex items-center space-x-1.5 mb-2">
-              <span className="text-[11px] font-semibold text-slate-500 mr-1">Modelos:</span>
-              {PRESET_STUDENTS.slice(0, 3).map((p) => (
-                <button
-                  key={p.ra}
-                  onClick={() => handleApplyPreset(p)}
-                  className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-900 border border-slate-200 rounded-lg text-[10px] font-medium transition cursor-pointer"
-                  title={`Carregar dados de ${p.nome}`}
-                >
-                  {p.nome.split(' ')[0]} ({p.curso})
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Conteúdo Principal */}
@@ -540,60 +456,34 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
                     </div>
                     <input
                       type="text"
-                      list="modal-students-datalist"
                       value={nome}
                       onChange={(e) => {
                         const val = e.target.value;
                         setNome(val);
-                        const matched = findStudentByName(val);
-                        if (matched) {
-                          setRa(matched.ra);
-                          setCurso(matched.curso);
-                          setSemestre(matched.semestre);
-                          setEmail(matched.email);
-                          setWhatsapp(matched.whatsapp);
-                          if (matched.notebookPadrao) setHostname(matched.notebookPadrao);
-                        }
                       }}
-                      placeholder="Ex: Mariana Albuquerque Costa ou Lucas Henrique Silva"
+                      placeholder="Digite o nome completo do aluno"
                       className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500"
                     />
-                    <datalist id="modal-students-datalist">
-                      {REGISTERED_STUDENTS.map((s) => (
-                        <option key={s.ra} value={s.nome}>
-                          {s.nome} — RA: {s.ra} ({s.curso})
-                        </option>
-                      ))}
-                    </datalist>
                   </div>
 
-                  {/* 2. RA (14 dígitos) */}
+                  {/* 2. RA (obrigatório) */}
                   <div>
                     <div className="flex justify-between items-center mb-1">
                       <label className="block font-semibold text-slate-700">
-                        2. RA (14 dígitos) *
+                        2. RA (obrigatório) *
                       </label>
                       <span className="text-[10px] font-mono text-slate-400">
-                        {ra.replace(/\D/g, '').length}/14
+                        {ra.replace(/\D/g, '').length} dígitos
                       </span>
                     </div>
                     <input
                       type="text"
-                      maxLength={14}
-                      value={ra}
+                                            value={ra}
                       onChange={(e) => {
-                        const val = e.target.value.replace(/\D/g, '').slice(0, 14);
+                        const val = e.target.value.replace(/\D/g, '');
                         setRa(val);
-                        const matched = findStudentByRa(val);
-                        if (matched) {
-                          setNome(matched.nome);
-                          setCurso(matched.curso);
-                          setSemestre(matched.semestre);
-                          setEmail(matched.email);
-                          setWhatsapp(matched.whatsapp);
-                        }
                       }}
-                      placeholder="Ex: 20241088420001 (14 dígitos)"
+                      placeholder="Informe o RA"
                       className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500"
                     />
                   </div>
@@ -649,7 +539,7 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value.toLowerCase())}
-                      placeholder="mariana.costa@faculdadesiriolibanes.org.br"
+                      placeholder="nome.sobrenome@faculdadesiriolibanes.org.br"
                       className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500"
                     />
                   </div>
@@ -905,7 +795,7 @@ export const StudentQrCodeModal: React.FC<StudentQrCodeModalProps> = ({
                   rows={4}
                   value={pasteInput}
                   onChange={(e) => setPasteInput(e.target.value)}
-                  placeholder="Cole aqui a URL (ex: https://.../?autofill=true&nome=Mariana...) ou JSON..."
+                  placeholder="Cole aqui a URL (ex: https://.../?autofill=true&nome=Aluno...) ou JSON..."
                   className="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500"
                 />
               </div>

@@ -3,13 +3,10 @@ import {
   doc,
   setDoc,
   onSnapshot,
-  query,
-  orderBy,
-  updateDoc,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
-import { EmailNotification, Emprestimo, NotificationType } from '../types';
+import { EmailNotification, Emprestimo } from '../types';
 
 export const IT_SUPPORT_EMAIL = 'suporte.ti@faculdadesiriolibanes.org.br';
 

@@ -4,11 +4,8 @@ import {
   X,
   Bell,
   Clock,
-  AlertTriangle,
   CheckCircle2,
   Send,
-  User,
-  Laptop,
   Terminal,
   ExternalLink,
   Code2,
@@ -16,7 +13,6 @@ import {
   Check,
   Loader2,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { EmailNotification, Emprestimo } from '../types';
 import {

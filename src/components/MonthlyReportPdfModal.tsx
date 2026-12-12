@@ -3,16 +3,6 @@ import {
   Printer,
   X,
   Calendar,
-  FileText,
-  Building2,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Laptop,
-  Users,
-  Download,
-  ShieldCheck,
-  ChevronRight,
 } from 'lucide-react';
 import { Emprestimo, Notebook } from '../types';
 import { useAuth } from '../context/AuthContext';

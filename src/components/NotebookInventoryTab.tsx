@@ -2,20 +2,12 @@ import React, { useState } from 'react';
 import {
   Laptop,
   Plus,
-  Wrench,
   CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
   Sparkles,
   Search,
-  Filter,
-  Check,
   X,
   Edit2,
-  Trash2,
   ShieldCheck,
-  Loader2,
-  Wifi,
   WifiOff,
   Database,
 } from 'lucide-react';
@@ -23,7 +15,6 @@ import { Notebook, NotebookStatus } from '../types';
 import {
   saveNotebook,
   updateNotebookStatus,
-  deleteNotebook,
   seedInitialNotebooksIfEmpty,
 } from '../services/notebookService';
 import { useAuth } from '../context/AuthContext';
@@ -41,6 +32,7 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [seeding, setSeeding] = useState(false);
   const [seedNotice, setSeedNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Modal para cadastrar / editar
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -108,6 +100,7 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
       return;
     }
     setSaving(true);
+    setActionError(null);
     try {
       await saveNotebook({
         hostname: formHostname.trim().toUpperCase(),
@@ -121,6 +114,7 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
       setIsModalOpen(false);
     } catch (err) {
       console.error('Erro ao salvar notebook:', err);
+      setActionError('Não foi possível salvar o notebook. Verifique sua permissão de ADM e tente de novo.');
     } finally {
       setSaving(false);
     }
@@ -131,10 +125,12 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
       alert('Acesso restrito: Somente o Administrador Geral (ADM) pode alterar o status de equipamentos.');
       return;
     }
+    setActionError(null);
     try {
       await updateNotebookStatus(hostname, newStatus);
     } catch (err) {
       console.error('Erro ao atualizar status:', err);
+      setActionError(`Não foi possível alterar o status de ${hostname}. Verifique sua permissão de ADM e tente de novo.`);
     }
   };
 
@@ -155,6 +151,7 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
       setTimeout(() => setSeedNotice(null), 4000);
     } catch (err) {
       console.error('Erro ao seedar notebooks:', err);
+      setActionError('Não foi possível cadastrar os notebooks iniciais. Verifique sua permissão de ADM e tente de novo.');
     } finally {
       setSeeding(false);
     }
@@ -162,6 +159,14 @@ export const NotebookInventoryTab: React.FC<NotebookInventoryTabProps> = ({ note
 
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 space-y-6">
+      {actionError && (
+        <div className="bg-rose-50 border border-rose-300 text-rose-900 text-sm font-semibold rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-rose-700 hover:text-rose-900 font-bold">
+            Fechar
+          </button>
+        </div>
+      )}
       {/* Offline Persistence Notification Banner */}
       {!isOnline && (
         <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-900 text-xs rounded-xl flex items-center justify-between gap-3 shadow-sm">

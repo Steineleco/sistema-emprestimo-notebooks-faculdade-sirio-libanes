@@ -7,7 +7,6 @@ import {
   where,
   runTransaction,
   onSnapshot,
-  orderBy,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
@@ -93,8 +92,8 @@ export async function checkStudentAlreadySubmitted(
   const cleanEmail = email?.trim().toLowerCase();
 
   try {
-    // 1. Consulta por RA (14 dígitos)
-    if (cleanRa && cleanRa.length >= 10) {
+    // 1. Consulta por RA (obrigatório)
+    if (cleanRa && cleanRa.length > 0) {
       const qRa = query(
         collection(db, 'emprestimos'),
         where('ra', '==', cleanRa)

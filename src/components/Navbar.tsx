@@ -6,12 +6,7 @@ import {
   Layers,
   ShieldAlert,
   UserCheck,
-  Wrench,
-  GraduationCap,
-  Sparkles,
-  Wifi,
   WifiOff,
-  Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';

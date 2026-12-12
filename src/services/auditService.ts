@@ -4,9 +4,6 @@ import {
   setDoc,
   getDocs,
   onSnapshot,
-  query,
-  orderBy,
-  limit,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
@@ -214,8 +211,8 @@ export async function seedAuditLogsIfEmpty(
         tecnicoResponsavel: 'Central TI - Atendimento Sírio-Libanês',
         statusAnterior: 'GUARDADO',
         statusNovo: 'EMPRESTADO',
-        alunoNome: 'Beatriz Vasconcelos',
-        alunoRa: '2023101140',
+        alunoNome: 'Aluno (registro de exemplo)',
+        alunoRa: '',
         detalhes: 'Empréstimo registrado com sucesso para aluno do 6º semestre de Medicina.',
         timestamp: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
       },
@@ -227,8 +224,8 @@ export async function seedAuditLogsIfEmpty(
         tecnicoResponsavel: 'Técnico Especialista em TI',
         statusAnterior: 'EMPRESTADO',
         statusNovo: 'GUARDADO',
-        alunoNome: 'Beatriz Vasconcelos',
-        alunoRa: '2023101140',
+        alunoNome: 'Aluno (registro de exemplo)',
+        alunoRa: '',
         detalhes: 'Devolução concluída com checklist aprovado (carregador entregue, tela íntegra).',
         timestamp: new Date(Date.now() - 3600 * 1000 * 8).toISOString(),
       },

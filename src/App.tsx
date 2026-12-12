@@ -28,12 +28,7 @@ import {
   checkAndDispatchNotifications,
 } from './services/notificationService';
 import {
-  Laptop,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
   Building2,
-  GraduationCap,
   Shield,
 } from 'lucide-react';
 

@@ -139,7 +139,7 @@ export function exportLoansToCSV(
     'Protocolo',
     'Status',
     'Nome Aluno',
-    'RA (14 Digitos)',
+    'RA',
     'Curso',
     'Semestre',
     'E-mail Institucional',

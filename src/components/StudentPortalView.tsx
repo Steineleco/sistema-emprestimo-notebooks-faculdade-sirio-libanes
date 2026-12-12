@@ -16,10 +16,7 @@ import {
   Ban,
   Building2,
   Lock,
-  ChevronRight,
   ShieldAlert,
-  Search,
-  Check,
 } from 'lucide-react';
 import { Notebook, Emprestimo, LoanFormData } from '../types';
 import {
@@ -32,12 +29,6 @@ import {
   checkStudentActiveLoan,
   subscribeStudentActiveLoan,
 } from '../services/emprestimoService';
-import {
-  REGISTERED_STUDENTS,
-  findStudentByName,
-  findStudentByRa,
-  RegisteredStudent,
-} from '../data/studentRegistry';
 import { useAuth } from '../context/AuthContext';
 import { findRegisteredStudentByName } from '../services/userService';
 import { SuccessProtocolModal } from './SuccessProtocolModal';
@@ -101,7 +92,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
 
   // Estados dos campos do Aluno (conforme formulário do QR Code)
   const [nome, setNome] = useState('');
-  const [ra, setRa] = useState(''); // Exatamente 14 caracteres numéricos
+  const [ra, setRa] = useState(''); // RA obrigatório, sem tamanho fixo
   const [curso, setCurso] = useState(COURSES[0]);
   const [semestre, setSemestre] = useState('3º Semestre');
   const [email, setEmail] = useState('');
@@ -124,23 +115,6 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
   const [autofillSuccessNotice, setAutofillSuccessNotice] = useState<string | null>(null);
   const [qrAutofillNotice, setQrAutofillNotice] = useState<string | null>(null);
 
-  // Preenche dados a partir de um aluno cadastrado
-  const applyRegisteredStudent = (student: RegisteredStudent) => {
-    setNome(student.nome);
-    setRa(student.ra); // 14 dígitos numéricos
-    setCurso(student.curso);
-    setSemestre(student.semestre);
-    setEmail(student.email);
-    setWhatsapp(student.whatsapp);
-    if (student.notebookPadrao && !hostname) {
-      setHostname(student.notebookPadrao);
-    }
-    setAutofillSuccessNotice(
-      `Dados de ${student.nome} (RA: ${student.ra}) carregados com sucesso!`
-    );
-    setTimeout(() => setAutofillSuccessNotice(null), 5000);
-  };
-
   // Ao alterar o nome completo, verifica se corresponde a um aluno cadastrado e preenche os demais campos
   const handleNameChange = (val: string) => {
     setNome(val);
@@ -162,21 +136,6 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
         })
         .catch(() => {});
     }
-    const matched = findStudentByName(val);
-    if (matched) {
-      setRa(matched.ra); // 14 dígitos
-      setCurso(matched.curso);
-      setSemestre(matched.semestre);
-      setEmail(matched.email);
-      setWhatsapp(matched.whatsapp);
-      if (matched.notebookPadrao && !hostname) {
-        setHostname(matched.notebookPadrao);
-      }
-      setAutofillSuccessNotice(
-        `Campos preenchidos automaticamente com base no aluno(a) ${matched.nome}!`
-      );
-      setTimeout(() => setAutofillSuccessNotice(null), 5000);
-    }
   };
 
   // Auto-preenchimento ao carregar caso a URL tenha sido aberta via QR Code
@@ -188,16 +147,8 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
         const urlRa = params.get('ra');
         if (urlNome) {
           setNome(urlNome);
-          const matched = findStudentByName(urlNome);
-          if (matched && !urlRa) {
-            setRa(matched.ra);
-            setCurso(matched.curso);
-            setSemestre(matched.semestre);
-            setEmail(matched.email);
-            setWhatsapp(matched.whatsapp);
-          }
         }
-        if (urlRa) setRa(urlRa.replace(/\D/g, '').slice(0, 14));
+        if (urlRa) setRa(urlRa.replace(/\D/g, ''));
         if (params.get('curso')) setCurso(params.get('curso')!);
         if (params.get('semestre')) setSemestre(params.get('semestre')!);
         if (params.get('email')) setEmail(params.get('email')!);
@@ -277,7 +228,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
   useEffect(() => {
     const cleanRa = ra.replace(/\D/g, '');
     const cleanEmail = email.trim().toLowerCase();
-    if (cleanRa.length === 14 || cleanEmail.endsWith('@faculdadesiriolibanes.org.br')) {
+    if (cleanRa.length > 0 || cleanEmail.endsWith('@faculdadesiriolibanes.org.br')) {
       let isMounted = true;
       setCheckingEligibility(true);
       const timer = setTimeout(async () => {
@@ -311,7 +262,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
 
   // Validações
   const isEmailValid = email.trim().toLowerCase().endsWith('@faculdadesiriolibanes.org.br');
-  const isRaValid = /^\d{14}$/.test(ra.replace(/\D/g, '')); // Exatamente 14 dígitos numéricos
+  const isRaValid = ra.replace(/\D/g, '').length > 0; // RA obrigatório, sem tamanho fixo
   const isWhatsappValid = whatsapp.replace(/\D/g, '').length >= 10;
   const isNomeValid = nome.trim().length >= 3;
   const isFormValid =
@@ -345,7 +296,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
         return;
       }
       if (!isEmailValid) setErrorMessage('O e-mail deve ser institucional: @faculdadesiriolibanes.org.br');
-      else if (!isRaValid) setErrorMessage('O RA deve conter exatamente 14 caracteres numéricos.');
+      else if (!isRaValid) setErrorMessage('O RA é obrigatório: informe o número do RA.');
       else if (!isWhatsappValid) setErrorMessage('Informe um WhatsApp válido com DDD.');
       else if (activeLoanBlock) setErrorMessage('Você já possui um empréstimo em aberto.');
       return;
@@ -452,7 +403,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                 Identificação do Aluno & Notebook
               </h2>
               <p className="text-emerald-100 text-xs sm:text-sm mt-1 max-w-xl leading-relaxed">
-                Ao colocar seu <strong>Nome Completo</strong>, os demais dados acadêmicos são trazidos automaticamente. O <strong>RA</strong> utiliza 14 caracteres numéricos e <strong>ao selecionar o hostname e confirmar, o notebook fica reservado para você</strong>, com QR Code e código de devolução no seu perfil.
+                Ao colocar seu <strong>Nome Completo</strong>, os demais dados acadêmicos são trazidos automaticamente. O <strong>RA</strong> é obrigatório e <strong>ao selecionar o hostname e confirmar, o notebook fica reservado para você</strong>, com QR Code e código de devolução no seu perfil.
               </p>
             </div>
           </div>
@@ -546,42 +497,8 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                     Dados Pessoais & Matrícula Acadêmica
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Ao digitar o Nome Completo, os demais campos (RA 14 dígitos, Curso, Semestre, E-mail e WhatsApp) são preenchidos automaticamente.
+                    Ao digitar o Nome Completo, os demais campos (RA, Curso, Semestre, E-mail e WhatsApp) são preenchidos automaticamente.
                   </p>
-                </div>
-              </div>
-
-              {/* Botões de Preenchimento Rápido com Alunos Cadastrados */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
-                <div className="text-xs font-bold text-slate-700 mb-2 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                    Alunos Cadastrados na Faculdade (Clique para preencher todos os campos):
-                  </span>
-                  <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                    Preenchimento 1x
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {REGISTERED_STUDENTS.slice(0, 5).map((student) => {
-                    const isSelected = nome === student.nome;
-                    return (
-                      <button
-                        key={student.ra}
-                        type="button"
-                        onClick={() => applyRegisteredStudent(student)}
-                        className={`text-xs px-3 py-1.5 rounded-xl border font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                          isSelected
-                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm font-bold'
-                            : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-200 hover:border-emerald-300'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3 h-3 text-white" />}
-                        <span>{student.nome}</span>
-                        <span className="text-[10px] opacity-75 font-mono">({student.curso})</span>
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
@@ -601,22 +518,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                     <input
                       type="text"
                       required
-                      list="student-names-datalist"
                       value={nome}
                       onChange={(e) => handleNameChange(e.target.value)}
-                      placeholder="Ex: Mariana Albuquerque Costa ou Lucas Henrique Silva"
+                      placeholder="Digite o nome completo do aluno"
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium"
                     />
-                    <datalist id="student-names-datalist">
-                      {REGISTERED_STUDENTS.map((s) => (
-                        <option key={s.ra} value={s.nome}>
-                          {s.nome} — RA: {s.ra} ({s.curso})
-                        </option>
-                      ))}
-                    </datalist>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Digite seu nome completo ou selecione na lista de alunos cadastrados da Faculdade Sírio-Libanês.
+                    Digite seu nome completo; se você estiver logado, os dados do seu cadastro são preenchidos automaticamente.
                   </p>
                 </div>
 
@@ -641,19 +550,17 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                   </div>
                 </div>
 
-                {/* 3. RA (14 Caracteres Numéricos) */}
+                {/* 3. RA (obrigatório) */}
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center justify-between">
-                    <span>RA (14 Dígitos Numéricos) <span className="text-rose-500">*</span></span>
+                    <span>RA (obrigatório) <span className="text-rose-500">*</span></span>
                     {ra && (
                       <span
                         className={`text-[10px] font-bold ${
                           isRaValid ? 'text-emerald-700' : 'text-rose-600'
                         }`}
                       >
-                        {isRaValid
-                          ? '✓ 14 dígitos numéricos válidos'
-                          : `${14 - ra.replace(/\D/g, '').length} dígitos restantes (total 14)`}
+                        {isRaValid ? '✓ RA informado' : 'RA obrigatório'}
                       </span>
                     )}
                   </label>
@@ -662,22 +569,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                     <input
                       type="text"
                       required
-                      maxLength={14}
-                      value={ra}
+                                            value={ra}
                       onChange={(e) => {
-                        const val = e.target.value.replace(/\D/g, '').slice(0, 14);
+                        const val = e.target.value.replace(/\D/g, '');
                         setRa(val);
-                        // Se o RA corresponder a um aluno cadastrado, preenche o nome e demais campos
-                        const matched = findStudentByRa(val);
-                        if (matched) {
-                          setNome(matched.nome);
-                          setCurso(matched.curso);
-                          setSemestre(matched.semestre);
-                          setEmail(matched.email);
-                          setWhatsapp(matched.whatsapp);
-                        }
                       }}
-                      placeholder="Ex: 20241088420001 (14 dígitos)"
+                      placeholder="Informe o RA"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm font-mono tracking-wider ${
                         isRaValid
                           ? 'border-emerald-300 bg-emerald-50/30 font-bold text-emerald-950'
@@ -1098,7 +995,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
             </div>
           </div>
           <div className="text-[11px] text-emerald-400 font-mono">
-            Terminal de Empréstimo v1.3.0 • RA 14 Dígitos
+            Terminal de Empréstimo v1.3.0 • RA obrigatório
           </div>
         </div>
       </footer>

@@ -3,7 +3,6 @@ import {
   Laptop,
   CheckCircle,
   AlertCircle,
-  Clock,
   User,
   Mail,
   Phone,
@@ -17,7 +16,6 @@ import {
   ExternalLink,
   QrCode,
   Camera,
-  Download,
   Copy,
   Check,
   ChevronDown,
@@ -35,11 +33,6 @@ import {
   checkStudentActiveLoan,
   checkStudentAlreadySubmitted,
 } from '../services/emprestimoService';
-import {
-  REGISTERED_STUDENTS,
-  findStudentByName,
-  findStudentByRa,
-} from '../data/studentRegistry';
 import { useAuth } from '../context/AuthContext';
 import { StudentQrCodeModal, QrCodeLoanData } from './StudentQrCodeModal';
 import { LiveAvailabilityCard } from './LiveAvailabilityCard';
@@ -76,44 +69,6 @@ const SEMESTERS = [
   '12º Semestre',
 ];
 
-const QUICK_PROFILES = [
-  {
-    nome: 'Mariana Albuquerque Costa',
-    ra: '20241088420001',
-    curso: 'Medicina',
-    semestre: '5º Semestre',
-    email: 'mariana.costa@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 98123-4567',
-    hostname: 'FSL-NB-01',
-  },
-  {
-    nome: 'Lucas Henrique Silva',
-    ra: '20241045810002',
-    curso: 'Medicina',
-    semestre: '3º Semestre',
-    email: 'lucas.silva@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 98765-4321',
-    hostname: 'FSL-NB-03',
-  },
-  {
-    nome: 'Carolina Mendes de Oliveira',
-    ra: '20231099200003',
-    curso: 'Enfermagem',
-    semestre: '6º Semestre',
-    email: 'carolina.mendes@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 97654-3210',
-    hostname: 'FSL-NB-05',
-  },
-  {
-    nome: 'Gabriel Ramos Vasconcelos',
-    ra: '20251022140004',
-    curso: 'Biomedicina',
-    semestre: '2º Semestre',
-    email: 'gabriel.ramos@faculdadesiriolibanes.org.br',
-    whatsapp: '(11) 99887-6543',
-    hostname: 'FSL-NB-02',
-  },
-];
 
 function maskWhatsApp(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11);
@@ -142,7 +97,7 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
 
   // Estados dos 9 campos solicitados pelo usuário
   const [nome, setNome] = useState('');
-  const [ra, setRa] = useState(''); // 14 caracteres numéricos
+  const [ra, setRa] = useState(''); // RA obrigatório, sem tamanho fixo
   const [curso, setCurso] = useState(COURSES[0]);
   const [semestre, setSemestre] = useState('3º Semestre');
   const [email, setEmail] = useState('');
@@ -173,19 +128,6 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
   // Ao alterar o nome completo, preenche automaticamente os demais campos com aluno cadastrado
   const handleNameChange = (val: string) => {
     setNome(val);
-    const matched = findStudentByName(val);
-    if (matched) {
-      setRa(matched.ra); // 14 dígitos
-      setCurso(matched.curso);
-      setSemestre(matched.semestre);
-      setEmail(matched.email);
-      setWhatsapp(matched.whatsapp);
-      if (matched.notebookPadrao && !hostname) {
-        setHostname(matched.notebookPadrao);
-      }
-      setQrAutofillNotice(`Dados de ${matched.nome} preenchidos automaticamente com base no Nome Completo!`);
-      setTimeout(() => setQrAutofillNotice(null), 5000);
-    }
   };
 
   // Auto-preenchimento por parâmetros de URL ao carregar via QR Code
@@ -196,16 +138,8 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
         if (params.get('nome')) {
           const urlNome = params.get('nome')!;
           setNome(urlNome);
-          const matched = findStudentByName(urlNome);
-          if (matched && !params.get('ra')) {
-            setRa(matched.ra);
-            setCurso(matched.curso);
-            setSemestre(matched.semestre);
-            setEmail(matched.email);
-            setWhatsapp(matched.whatsapp);
-          }
         }
-        if (params.get('ra')) setRa(params.get('ra')!.replace(/\D/g, '').slice(0, 14));
+        if (params.get('ra')) setRa(params.get('ra')!.replace(/\D/g, ''));
         if (params.get('curso')) setCurso(params.get('curso')!);
         if (params.get('semestre')) setSemestre(params.get('semestre')!);
         if (params.get('email')) setEmail(params.get('email')!);
@@ -268,13 +202,13 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
 
   // Gera o QR Code inline para visualização e auto-preenchimento
   useEffect(() => {
-    const targetNome = nome || QUICK_PROFILES[0].nome;
-    const targetRa = ra || QUICK_PROFILES[0].ra;
-    const targetCurso = curso || QUICK_PROFILES[0].curso;
-    const targetSemestre = semestre || QUICK_PROFILES[0].semestre;
-    const targetEmail = email || QUICK_PROFILES[0].email;
-    const targetWhatsapp = whatsapp || QUICK_PROFILES[0].whatsapp;
-    const targetHostname = hostname || QUICK_PROFILES[0].hostname;
+    const targetNome = nome;
+    const targetRa = ra;
+    const targetCurso = curso;
+    const targetSemestre = semestre;
+    const targetEmail = email;
+    const targetWhatsapp = whatsapp;
+    const targetHostname = hostname;
 
     const origin = window.location.origin;
     const params = new URLSearchParams({
@@ -311,7 +245,7 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
     const cleanRa = ra.replace(/\D/g, '');
     const cleanEmail = email.trim().toLowerCase();
 
-    if (cleanRa.length === 14 || (cleanEmail.includes('@') && cleanEmail.endsWith('@faculdadesiriolibanes.org.br'))) {
+    if (cleanRa.length > 0 || (cleanEmail.includes('@') && cleanEmail.endsWith('@faculdadesiriolibanes.org.br'))) {
       let isMounted = true;
       setCheckingActiveLoan(true);
 
@@ -369,9 +303,9 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
     }
   }, [ra, email, nome]);
 
-  // Regras de validação em tempo real (14 caracteres numéricos no RA)
+  // Regras de validação em tempo real (RA obrigatório)
   const isEmailValid = email.trim().toLowerCase().endsWith('@faculdadesiriolibanes.org.br');
-  const isRaValid = /^\d{14}$/.test(ra.replace(/\D/g, ''));
+  const isRaValid = ra.replace(/\D/g, '').length > 0;
   const isWhatsappValid = whatsapp.replace(/\D/g, '').length >= 10;
   const isNomeValid = nome.trim().length >= 3;
   const isFormValid =
@@ -385,31 +319,6 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
     !alreadySubmittedBlock &&
     !activeLoanBlock &&
     !checkingActiveLoan;
-
-  // Aplica dados de um preset de estudante
-  const handleApplyPresetProfile = (p: (typeof QUICK_PROFILES)[0]) => {
-    setNome(p.nome);
-    setRa(p.ra);
-    setEmail(p.email);
-    setWhatsapp(p.whatsapp);
-    setCurso(p.curso);
-    setSemestre(p.semestre);
-    // Se o notebook do preset estiver disponível na lista suspensa, mantemos dropdown, senão manual
-    const existsInAvailable = availableNotebooks.some((nb) => nb.hostname === p.hostname);
-    if (existsInAvailable) {
-      setHostname(p.hostname);
-      setHostnameMode('dropdown');
-    } else if (availableNotebooks.length > 0) {
-      setHostname(availableNotebooks[0].hostname);
-      setHostnameMode('dropdown');
-    } else {
-      setHostname(p.hostname);
-      setHostnameMode('manual');
-    }
-
-    setQrAutofillNotice(`Dados do perfil ${p.nome} preenchidos automaticamente!`);
-    setTimeout(() => setQrAutofillNotice(null), 5000);
-  };
 
   // Preenchimento automático acionado pelo QR Code
   const handleApplyQrData = (data: QrCodeLoanData) => {
@@ -441,13 +350,13 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
       const params = new URLSearchParams({
         aluno: 'true',
         autofill: 'true',
-        nome: nome || QUICK_PROFILES[0].nome,
-        ra: ra || QUICK_PROFILES[0].ra,
-        curso: curso || QUICK_PROFILES[0].curso,
-        semestre: semestre || QUICK_PROFILES[0].semestre,
-        hostname: hostname || QUICK_PROFILES[0].hostname,
-        email: email || QUICK_PROFILES[0].email,
-        whatsapp: whatsapp || QUICK_PROFILES[0].whatsapp,
+        nome: nome,
+        ra: ra,
+        curso: curso,
+        semestre: semestre,
+        hostname: hostname,
+        email: email,
+        whatsapp: whatsapp,
         status: 'EMPRESTADO',
         dataEmprestimo: currentDateFormatted,
       });
@@ -654,16 +563,6 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
               <div className="pt-2 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleApplyPresetProfile(QUICK_PROFILES[0])}
-                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black rounded-xl text-xs transition flex items-center space-x-1.5 shadow-md cursor-pointer"
-                  title="Aplica todos os 9 campos diretamente no formulário abaixo"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>⚡ Preencher Formulário com Este QR Code</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setShowQrModal(true)}
                   className="px-3 py-2 bg-emerald-800/80 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center space-x-1.5 border border-emerald-600/50 cursor-pointer"
                   title="Abre o leitor de câmera, gerador de etiquetas e importador"
@@ -701,20 +600,6 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
                 </button>
               </div>
 
-              {/* Seletor rápido de perfis de alunos */}
-              <div className="pt-2 flex items-center space-x-2 text-[11px] text-emerald-200/90 overflow-x-auto">
-                <span className="font-semibold text-white shrink-0">Modelos Rápidos:</span>
-                {QUICK_PROFILES.map((p) => (
-                  <button
-                    key={p.ra}
-                    type="button"
-                    onClick={() => handleApplyPresetProfile(p)}
-                    className="px-2.5 py-1 bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 hover:text-white rounded-lg border border-emerald-700/60 transition shrink-0 cursor-pointer"
-                  >
-                    {p.nome.split(' ')[0]} ({p.curso})
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         )}
@@ -830,81 +715,42 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
                 <input
                   type="text"
                   required
-                  list="admin-registered-students"
                   value={nome}
                   onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="Ex: Mariana Albuquerque Costa ou Lucas Henrique Silva"
+                  placeholder="Digite o nome completo do aluno"
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 ${
                     nome && !isNomeValid
                       ? 'border-rose-300 focus:ring-rose-200'
                       : 'border-slate-300 focus:border-emerald-500 focus:ring-emerald-100'
                   }`}
                 />
-                <datalist id="admin-registered-students">
-                  {REGISTERED_STUDENTS.map((s) => (
-                    <option key={s.ra} value={s.nome}>
-                      {s.nome} — RA: {s.ra} ({s.curso})
-                    </option>
-                  ))}
-                </datalist>
                 {nome && isNomeValid && (
                   <CheckCircle className="w-4 h-4 text-emerald-500 absolute right-3.5 top-3" />
                 )}
               </div>
 
-              {/* Botões rápidos com alunos da instituição */}
-              <div className="mt-2 flex flex-wrap gap-1 items-center">
-                <span className="text-[11px] font-semibold text-slate-500 mr-1">Alunos Cadastrados:</span>
-                {REGISTERED_STUDENTS.slice(0, 4).map((s) => (
-                  <button
-                    key={s.ra}
-                    type="button"
-                    onClick={() => {
-                      setNome(s.nome);
-                      setRa(s.ra);
-                      setCurso(s.curso);
-                      setSemestre(s.semestre);
-                      setEmail(s.email);
-                      setWhatsapp(s.whatsapp);
-                      if (s.notebookPadrao) setHostname(s.notebookPadrao);
-                    }}
-                    className="px-2 py-0.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-900 border border-slate-200 rounded text-[10px] font-medium transition cursor-pointer"
-                  >
-                    {s.nome.split(' ')[0]} ({s.curso})
-                  </button>
-                ))}
-              </div>
             </div>
 
-            {/* 3. RA (14 dígitos numéricos) */}
+            {/* 3. RA (obrigatório) */}
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  3. RA do Aluno (14 dígitos) *
+                  3. RA do Aluno *
                 </label>
                 <span className="text-[11px] font-mono text-slate-400">
-                  {ra.replace(/\D/g, '').length}/14 dígitos
+                  {ra.replace(/\D/g, '').length} dígitos
                 </span>
               </div>
               <div className="relative">
                 <input
                   type="text"
                   required
-                  maxLength={14}
-                  value={ra}
+                                    value={ra}
                   onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '').slice(0, 14);
+                    const val = e.target.value.replace(/\D/g, '');
                     setRa(val);
-                    const matched = findStudentByRa(val);
-                    if (matched) {
-                      setNome(matched.nome);
-                      setCurso(matched.curso);
-                      setSemestre(matched.semestre);
-                      setEmail(matched.email);
-                      setWhatsapp(matched.whatsapp);
-                    }
                   }}
-                  placeholder="Ex: 20241088420001 (14 dígitos)"
+                  placeholder="Informe o RA"
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono transition focus:outline-none focus:ring-2 ${
                     ra && !isRaValid
                       ? 'border-rose-400 bg-rose-50/30 focus:ring-rose-200'
@@ -921,7 +767,7 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
                     <CheckCircle className="w-4 h-4 text-emerald-500" />
                   )}
                   {ra && !isRaValid && (
-                    <span className="text-[10px] text-rose-500 font-bold">14 dígitos</span>
+                    <span className="text-[10px] text-rose-500 font-bold">obrigatório</span>
                   )}
                 </div>
               </div>
@@ -1107,13 +953,6 @@ export const StudentLoanForm: React.FC<StudentLoanFormProps> = ({ onSuccess }) =
                       placeholder="Informe o F ou H do notebook (ex: FSL-NB-01, H-02, F-04)..."
                       className="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-mono font-bold text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500 shadow-xs uppercase"
                     />
-                    <datalist id="admin-registered-hosts-datalist">
-                      {allRegisteredNotebooks.map((nb) => (
-                        <option key={nb.hostname} value={nb.hostname}>
-                          {nb.hostname} — {nb.marca} {nb.modelo} ({nb.status})
-                        </option>
-                      ))}
-                    </datalist>
                     <div className="absolute right-3.5 top-3 flex items-center space-x-1.5 text-xs text-slate-400">
                       <Laptop className="w-4 h-4 text-emerald-600" />
                       <span className="font-mono font-bold text-emerald-800">F / H</span>

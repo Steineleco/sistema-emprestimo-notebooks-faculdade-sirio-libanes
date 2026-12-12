@@ -1,21 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Trash2, Users, Inbox } from 'lucide-react';
+import { Loader2, Trash2, Users } from 'lucide-react';
 import {
   listRegisteredUsers,
   deleteRegisteredUser,
-  listPendingRequests,
   RegisteredUser,
-  PendingRequest,
 } from '../services/userService';
 import { ADM_MASTER_EMAIL } from '../context/AuthContext';
 
 /**
  * Painel do ADM: perfis cadastrados (alunos e técnicos) com exclusão do
- * cadastro e solicitações pendentes enviadas pelos técnicos.
+ * cadastro de alunos e técnicos.
  */
 export const UsersAdminTab: React.FC = () => {
   const [users, setUsers] = useState<RegisteredUser[]>([]);
-  const [requests, setRequests] = useState<PendingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -24,12 +21,8 @@ export const UsersAdminTab: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [u, r] = await Promise.all([
-        listRegisteredUsers(),
-        listPendingRequests().catch(() => [] as PendingRequest[]),
-      ]);
+      const u = await listRegisteredUsers();
       setUsers(u);
-      setRequests(r);
     } catch {
       setError('Não foi possível carregar os cadastros. Verifique sua permissão de ADM.');
     } finally {
@@ -137,35 +130,6 @@ export const UsersAdminTab: React.FC = () => {
         </p>
       </div>
 
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Inbox className="w-5 h-5 text-emerald-800" />
-          <h2 className="text-lg font-bold text-slate-900">Solicitações pendentes dos técnicos</h2>
-          <span className="text-xs bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-bold">
-            {requests.length}
-          </span>
-        </div>
-        {requests.length === 0 ? (
-          <p className="text-sm text-slate-500">Nenhuma solicitação de devolução pendente.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {requests.map((r) => (
-              <li key={r.id} className="py-3 text-sm">
-                <span className="font-mono font-bold text-slate-900">{r.protocolo}</span>{' '}
-                <span className="text-slate-600">
-                  — devolução recebida por {r.tecnicoNome} ({r.tecnicoEmail})
-                </span>
-                {r.observacoes && (
-                  <div className="text-xs text-slate-500 mt-0.5">{r.observacoes}</div>
-                )}
-                <div className="text-[11px] text-amber-700 font-semibold mt-0.5">
-                  Aguardando validação do ADM na aba Devolução.
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </div>
   );
 };

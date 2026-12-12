@@ -1,15 +1,11 @@
 import React, { useState } from 'react';
 import {
   Laptop,
-  Radio,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  Wrench,
   ChevronDown,
   ChevronUp,
   Building2,
-  Sparkles,
 } from 'lucide-react';
 import { Notebook } from '../types';
 
