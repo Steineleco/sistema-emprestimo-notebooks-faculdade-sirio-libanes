@@ -149,15 +149,7 @@ export async function createLoanTransaction(
   const cleanEmail = formData.email.trim().toLowerCase();
   const cleanHostname = formData.hostname.trim().toUpperCase();
 
-  // Pré-verificação 1: Regra de cada aluno preencher o formulário apenas 1 única vez
-  const alreadySubmitted = await checkStudentAlreadySubmitted(cleanRa, cleanEmail, formData.nome);
-  if (alreadySubmitted) {
-    throw new Error(
-      `O aluno ${formData.nome} (RA: ${cleanRa}) já preencheu o formulário anteriormente no protocolo ${alreadySubmitted.protocolo}. Regra do sistema: cada aluno pode preencher o formulário apenas 1 única vez.`
-    );
-  }
-
-  // Pré-verificação 2: Empréstimo ativo
+  // Pré-verificação: empréstimo ativo (devolveu, pode solicitar de novo)
   const activeExisting = await checkStudentActiveLoan(cleanRa, cleanEmail);
   if (activeExisting) {
     throw new Error(
@@ -271,7 +263,10 @@ export async function createLoanTransaction(
     if (error instanceof Error && error.message.includes('já possui um empréstimo')) {
       throw error;
     }
-    handleFirestoreError(error, OperationType.WRITE, 'emprestimos');
+    if (error instanceof Error && error.message.includes('já preencheu')) {
+      throw error;
+    }
+    throw new Error('Não foi possível registrar a reserva agora. Confira se você está logado com seu cadastro de aluno e tente de novo.');
   }
 }
 
@@ -351,7 +346,10 @@ export async function returnLoanTransaction(params: {
       timestamp: new Date().toISOString(),
     }).catch((err) => console.warn('Erro ao gravar log de auditoria na devolução:', err));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Protocolo')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Protocolo') || error.message.includes('já foi finalizado'))
+    ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.UPDATE, `emprestimos/${params.protocolo}`);
@@ -428,4 +426,43 @@ export async function getLoanByProtocol(protocolo: string): Promise<Emprestimo |
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `emprestimos/${clean}`);
   }
+}
+
+
+/**
+ * Empréstimo ativo do aluno logado, em tempo real, para o perfil mostrar
+ * notebook reservado, QR Code e código de devolução.
+ */
+export function subscribeStudentActiveLoan(
+  alunoUid: string,
+  email: string,
+  onData: (loan: Emprestimo | null) => void
+): () => void {
+  const pickActive = (docs: Emprestimo[]) =>
+    docs
+      .filter((l) => l.status === 'ABERTO' || l.status === 'ATRASADO')
+      .sort((a, b) => (b.dataSaida || '').localeCompare(a.dataSaida || ''))[0] || null;
+
+  const q = alunoUid
+    ? query(collection(db, 'emprestimos'), where('alunoUid', '==', alunoUid))
+    : query(collection(db, 'emprestimos'), where('email', '==', email.trim().toLowerCase()));
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const loans = snap.docs.map((d) => ({ ...(d.data() as Emprestimo), id: d.id }));
+      const active = pickActive(loans);
+      if (active || !email || !alunoUid) {
+        onData(active);
+        return;
+      }
+      // Fallback: empréstimo registrado pelo e-mail institucional.
+      getDocs(query(collection(db, 'emprestimos'), where('email', '==', email.trim().toLowerCase())))
+        .then((snapEmail) =>
+          onData(pickActive(snapEmail.docs.map((d) => ({ ...(d.data() as Emprestimo), id: d.id }))))
+        )
+        .catch(() => onData(null));
+    },
+    () => onData(null)
+  );
 }
