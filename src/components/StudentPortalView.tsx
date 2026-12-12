@@ -31,6 +31,12 @@ import {
 } from '../services/emprestimoService';
 import { useAuth } from '../context/AuthContext';
 import { findRegisteredStudentByName } from '../services/userService';
+import {
+  REGISTERED_STUDENTS,
+  findStudentByName,
+  findStudentByRa,
+  RegisteredStudent,
+} from '../data/studentRegistry';
 import { SuccessProtocolModal } from './SuccessProtocolModal';
 import { LiveAvailabilityCard } from './LiveAvailabilityCard';
 
@@ -115,6 +121,23 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
   const [autofillSuccessNotice, setAutofillSuccessNotice] = useState<string | null>(null);
   const [qrAutofillNotice, setQrAutofillNotice] = useState<string | null>(null);
 
+  // Preenche dados a partir da usuária de teste (Mariana)
+  const applyRegisteredStudent = (student: RegisteredStudent) => {
+    setNome(student.nome);
+    setRa(student.ra);
+    setCurso(student.curso);
+    setSemestre(student.semestre);
+    setEmail(student.email);
+    setWhatsapp(student.whatsapp);
+    if (student.notebookPadrao && !hostname) {
+      setHostname(student.notebookPadrao);
+    }
+    setAutofillSuccessNotice(
+      `Dados de ${student.nome} (RA: ${student.ra}) carregados com sucesso!`
+    );
+    setTimeout(() => setAutofillSuccessNotice(null), 5000);
+  };
+
   // Ao alterar o nome completo, verifica se corresponde a um aluno cadastrado e preenche os demais campos
   const handleNameChange = (val: string) => {
     setNome(val);
@@ -135,6 +158,10 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
           }
         })
         .catch(() => {});
+    }
+    const matched = findStudentByName(val);
+    if (matched) {
+      applyRegisteredStudent(matched);
     }
   };
 
@@ -502,6 +529,26 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                 </div>
               </div>
 
+              {/* Preenchimento rápido: usuária de teste */}
+              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+                <div className="text-xs font-bold text-slate-700 mb-2">
+                  Aluna de teste (clique para preencher todos os campos):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {REGISTERED_STUDENTS.map((student) => (
+                    <button
+                      key={student.ra}
+                      type="button"
+                      onClick={() => applyRegisteredStudent(student)}
+                      className="text-xs px-3 py-1.5 rounded-xl border font-medium transition bg-white hover:bg-emerald-50 text-slate-700 border-slate-200 hover:border-emerald-300 cursor-pointer"
+                    >
+                      <span>{student.nome}</span>
+                      <span className="text-[10px] opacity-75 font-mono"> ({student.curso})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* 1. Nome Completo (Ao colocar, traz os demais campos preenchidos) */}
                 <div className="sm:col-span-2">
@@ -573,6 +620,14 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                       onChange={(e) => {
                         const val = e.target.value.replace(/\D/g, '');
                         setRa(val);
+                        const matched = findStudentByRa(val);
+                        if (matched) {
+                          setNome(matched.nome);
+                          setCurso(matched.curso);
+                          setSemestre(matched.semestre);
+                          setEmail(matched.email);
+                          setWhatsapp(matched.whatsapp);
+                        }
                       }}
                       placeholder="Informe o RA"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm font-mono tracking-wider ${
