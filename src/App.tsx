@@ -68,23 +68,6 @@ function MainApp() {
     if (role === 'ADM') setActiveTab((prev) => (prev === 'solicitacao' ? 'dashboard' : prev));
   }, [role]);
 
-  // Visitante e aluno: somente o autoatendimento de solicitação.
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm">
-        Carregando perfil cadastrado...
-      </div>
-    );
-  }
-  if (role === 'visitante' || role === 'aluno') {
-    return (
-      <>
-        <StudentPortalView />
-        <LoginModal />
-      </>
-    );
-  }
-
   // Auto-seed initial notebooks on first load if empty
   useEffect(() => {
     seedInitialNotebooksIfEmpty().catch((err) =>
@@ -131,6 +114,23 @@ function MainApp() {
     });
     return () => unsub();
   }, [loans, notebooks]);
+
+  // Visitante e aluno: somente o autoatendimento de solicitação.
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm">
+        Carregando perfil cadastrado...
+      </div>
+    );
+  }
+  if (role === 'visitante' || role === 'aluno') {
+    return (
+      <>
+        <StudentPortalView />
+        <LoginModal />
+      </>
+    );
+  }
 
   // Contadores para o Navbar
   const openLoansCount = loans.filter(
