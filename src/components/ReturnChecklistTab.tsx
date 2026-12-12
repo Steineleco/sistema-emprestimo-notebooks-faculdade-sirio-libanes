@@ -28,7 +28,7 @@ interface ReturnChecklistTabProps {
 }
 
 export const ReturnChecklistTab: React.FC<ReturnChecklistTabProps> = ({ loans }) => {
-  const { role, setRole, profile } = useAuth();
+  const { role, profile, setAuthModalOpen } = useAuth();
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState(() => {
@@ -94,7 +94,7 @@ export const ReturnChecklistTab: React.FC<ReturnChecklistTabProps> = ({ loans })
   }, [loans]);
 
   // Access check for technical role
-  if (role === 'aluno') {
+  if (role !== 'ADM') {
     return (
       <div className="max-w-3xl mx-auto py-12 px-4 text-center">
         <div className="bg-amber-50 border border-amber-200 rounded-3xl p-8 shadow-sm">
@@ -107,10 +107,10 @@ export const ReturnChecklistTab: React.FC<ReturnChecklistTabProps> = ({ loans })
           </p>
           <div className="mt-6">
             <button
-              onClick={() => setRole('tecnico')}
+              onClick={() => setAuthModalOpen(true)}
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl shadow-md transition"
             >
-              Alternar para Perfil de Técnico (Modo Teste)
+              Entrar com perfil cadastrado
             </button>
           </div>
         </div>
