@@ -13,6 +13,9 @@ import { DashboardTab } from './components/DashboardTab';
 import { NotebookInventoryTab } from './components/NotebookInventoryTab';
 import { AuditLogsTab } from './components/AuditLogsTab';
 import { SuccessProtocolModal } from './components/SuccessProtocolModal';
+import { LoginModal } from './components/LoginModal';
+import { TechnicianReturnView } from './components/TechnicianReturnView';
+import { UsersAdminTab } from './components/UsersAdminTab';
 import { Notebook, Emprestimo, AuditLog, EmailNotification } from './types';
 import {
   subscribeAllNotebooks,
@@ -35,9 +38,9 @@ import {
 } from 'lucide-react';
 
 function MainApp() {
-  const { role, setRole } = useAuth();
+  const { role, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<
-    'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria'
+    'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria' | 'usuarios'
   >(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -60,22 +63,25 @@ function MainApp() {
   const [notifications, setNotifications] = useState<EmailNotification[]>([]);
   const [createdLoan, setCreatedLoan] = useState<Emprestimo | null>(null);
 
-  // Se o perfil for aluno (ou acessado via QR Code do Aluno), exibe exclusivamente a Tela do Aluno
-  if (role === 'aluno') {
+  useEffect(() => {
+    if (role === 'tecnico') setActiveTab('devolucao');
+    if (role === 'ADM') setActiveTab((prev) => (prev === 'solicitacao' ? 'dashboard' : prev));
+  }, [role]);
+
+  // Visitante e aluno: somente o autoatendimento de solicitação.
+  if (loading) {
     return (
-      <StudentPortalView
-        onAdminAccess={() => {
-          setRole('ADM');
-          try {
-            if (window.history.pushState) {
-              const url = new URL(window.location.href);
-              url.searchParams.delete('aluno');
-              url.searchParams.delete('autofill');
-              window.history.pushState({}, '', url.pathname + (url.search ? url.search : ''));
-            }
-          } catch {}
-        }}
-      />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm">
+        Carregando perfil cadastrado...
+      </div>
+    );
+  }
+  if (role === 'visitante' || role === 'aluno') {
+    return (
+      <>
+        <StudentPortalView />
+        <LoginModal />
+      </>
     );
   }
 
@@ -152,13 +158,14 @@ function MainApp() {
           />
         )}
 
-        {activeTab === 'devolucao' && <ReturnChecklistTab loans={loans} />}
+        {activeTab === 'devolucao' && role === 'tecnico' && <TechnicianReturnView />}
+        {activeTab === 'devolucao' && role === 'ADM' && <ReturnChecklistTab loans={loans} />}
 
-        {activeTab === 'inventario' && (
+        {activeTab === 'inventario' && role === 'ADM' && (
           <NotebookInventoryTab notebooks={notebooks} />
         )}
 
-        {activeTab === 'dashboard' && (
+        {activeTab === 'dashboard' && role === 'ADM' && (
           <DashboardTab
             loans={loans}
             notebooks={notebooks}
@@ -166,7 +173,8 @@ function MainApp() {
           />
         )}
 
-        {activeTab === 'auditoria' && <AuditLogsTab logs={auditLogs} />}
+        {activeTab === 'auditoria' && role === 'ADM' && <AuditLogsTab logs={auditLogs} />}
+        {activeTab === 'usuarios' && role === 'ADM' && <UsersAdminTab />}
       </main>
 
       {/* Modal de Sucesso com Protocolo, QR Code e Link de Devolução */}
@@ -180,6 +188,8 @@ function MainApp() {
           }}
         />
       )}
+
+      <LoginModal />
 
       {/* Rodapé Institucional */}
       <footer className="bg-emerald-950 border-t border-emerald-900/80 text-emerald-200/80 py-8 px-4 text-xs mt-auto">
