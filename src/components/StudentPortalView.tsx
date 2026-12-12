@@ -39,6 +39,7 @@ import {
   RegisteredStudent,
 } from '../data/studentRegistry';
 import { useAuth } from '../context/AuthContext';
+import { findRegisteredStudentByName } from '../services/userService';
 import { SuccessProtocolModal } from './SuccessProtocolModal';
 import { LiveAvailabilityCard } from './LiveAvailabilityCard';
 
@@ -86,7 +87,7 @@ function maskWhatsApp(value: string): string {
 }
 
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAccess }) => {
-  const { profile, setRole } = useAuth();
+  const { profile, currentUser, logout, setAuthModalOpen } = useAuth();
 
   // Data atual (sempre a data atual para o empréstimo)
   const currentDateFormatted = new Date().toLocaleDateString('pt-BR');
@@ -143,6 +144,24 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
   // Ao alterar o nome completo, verifica se corresponde a um aluno cadastrado e preenche os demais campos
   const handleNameChange = (val: string) => {
     setNome(val);
+    // Validação no Firebase: aluno cadastrado pelo nome traz o cadastro.
+    if (currentUser && val.trim().length >= 3) {
+      findRegisteredStudentByName(val)
+        .then((registered) => {
+          if (registered) {
+            if (registered.ra) setRa(registered.ra);
+            if (registered.curso) setCurso(registered.curso);
+            if (registered.semestre) setSemestre(registered.semestre);
+            if (registered.email) setEmail(registered.email);
+            if (registered.whatsapp) setWhatsapp(registered.whatsapp);
+            setAutofillSuccessNotice(
+              `Cadastro de ${registered.displayName} validado no Firebase e preenchido!`
+            );
+            setTimeout(() => setAutofillSuccessNotice(null), 5000);
+          }
+        })
+        .catch(() => {});
+    }
     const matched = findStudentByName(val);
     if (matched) {
       setRa(matched.ra); // 14 dígitos
@@ -194,6 +213,18 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
       console.warn('Erro ao ler parâmetros da URL:', e);
     }
   }, []);
+
+  // Aluno logado: preenche com o próprio cadastro validado.
+  useEffect(() => {
+    if (currentUser && profile.role === 'aluno') {
+      if (profile.displayName) setNome(profile.displayName);
+      if (profile.ra) setRa(profile.ra);
+      if (profile.curso) setCurso(profile.curso);
+      if (profile.semestre) setSemestre(profile.semestre);
+      if (profile.email) setEmail(profile.email);
+      if (profile.whatsapp) setWhatsapp(profile.whatsapp);
+    }
+  }, [currentUser, profile]);
 
   // Escuta notebooks GUARDADOS (disponíveis) e TODOS os notebooks cadastrados em tempo real
   useEffect(() => {
@@ -407,22 +438,29 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
             </div>
           </div>
 
-          {/* Botão de retorno ou acesso administrativo (Apenas ADM tem poderes totais) */}
-          <button
-            onClick={() => {
-              if (onAdminAccess) {
-                onAdminAccess();
-              } else {
-                setRole('ADM');
-              }
-            }}
-            className="px-3 py-1.5 rounded-lg bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 hover:text-white text-xs font-semibold border border-emerald-700/60 transition flex items-center space-x-1.5 shadow-sm cursor-pointer"
-            title="Acessar o painel administrativo (Exclusivo ADM com relatórios e exportações)"
-          >
-            <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Painel Administrativo (ADM)</span>
-            <span className="sm:hidden">ADM</span>
-          </button>
+          {currentUser ? (
+            <div className="flex items-center space-x-2">
+              <span className="text-xs text-emerald-200 hidden sm:inline">
+                {profile.displayName} ({profile.email})
+              </span>
+              <button
+                onClick={logout}
+                className="px-3 py-1.5 rounded-lg bg-emerald-900/80 hover:bg-emerald-800 text-emerald-200 hover:text-white text-xs font-semibold border border-emerald-700/60 transition shadow-sm cursor-pointer"
+              >
+                Sair
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setAuthModalOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold transition flex items-center space-x-1.5 shadow-sm cursor-pointer"
+              title="Entrar ou cadastrar aluno, técnico e ADM"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Entrar / Cadastrar</span>
+              <span className="sm:hidden">Entrar</span>
+            </button>
+          )}
         </div>
       </header>
 
