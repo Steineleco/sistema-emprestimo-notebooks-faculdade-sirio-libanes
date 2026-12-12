@@ -23,6 +23,8 @@ import {
   checkAndDispatchNotifications,
   buildNotificationHtmlBody,
 } from '../services/notificationService';
+import { returnLoanTransaction } from '../services/emprestimoService';
+import { useAuth } from '../context/AuthContext';
 
 interface EmailNotificationsModalProps {
   notifications: EmailNotification[];
@@ -42,6 +44,41 @@ export const EmailNotificationsModal: React.FC<EmailNotificationsModalProps> = (
   const [runningCheck, setRunningCheck] = useState(false);
   const [checkResult, setCheckResult] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const { profile } = useAuth();
+  const [returningProtocol, setReturningProtocol] = useState<string | null>(null);
+  const [returnedProtocols, setReturnedProtocols] = useState<Set<string>>(new Set());
+  const [returnError, setReturnError] = useState<string | null>(null);
+
+  // Marca o empréstimo do alerta como DEVOLVIDO: o alerta entra como positivo.
+  const handleMarkReturned = async (protocolo: string) => {
+    setReturningProtocol(protocolo);
+    setReturnError(null);
+    try {
+      await returnLoanTransaction({
+        protocolo,
+        tecnicoDevolucao: profile.displayName || profile.email,
+        observacoes: 'Devolução registrada pelo ADM a partir do alerta.',
+        checklist: {
+          equipamentoLiga: true,
+          carregadorEntregue: true,
+          telaIntegra: true,
+          tecladoTouchpadOk: true,
+          carcacaSemAvarias: true,
+          houveDano: false,
+        },
+      });
+      setReturnedProtocols((prev) => new Set(prev).add(protocolo));
+    } catch (err: any) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('já foi finalizado')) {
+        setReturnedProtocols((prev) => new Set(prev).add(protocolo));
+      } else {
+        setReturnError(`Não foi possível marcar ${protocolo} como devolvido. Tente de novo.`);
+      }
+    } finally {
+      setReturningProtocol(null);
+    }
+  };
 
   // Contadores
   const totalAlertas = notifications.length;
@@ -231,6 +268,11 @@ export const checkLoansAndSendEmailAlerts = onSchedule(
                   <span>Alertas Processados no Sistema</span>
                 </h3>
 
+                {returnError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-3 py-2">
+                    {returnError}
+                  </div>
+                )}
                 {notifications.length === 0 ? (
                   <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-2xl text-slate-500 text-xs">
                     <Mail className="w-10 h-10 text-slate-300 mx-auto mb-2" />
@@ -242,28 +284,35 @@ export const checkLoansAndSendEmailAlerts = onSchedule(
                 ) : (
                   <div className="space-y-2">
                     {notifications.map((notif) => {
-                      const isOverdue = notif.tipoAlerta === 'ATRASADO';
+                      const loan = loans.find((l) => l.protocolo === notif.protocolo);
+                      const isReturned =
+                        loan?.status === 'DEVOLVIDO' || returnedProtocols.has(notif.protocolo);
+                      const isOverdue = notif.tipoAlerta === 'ATRASADO' && !isReturned;
                       const isAluno = notif.destinatarioTipo === 'ALUNO';
 
                       return (
                         <div
                           key={notif.id}
                           className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition ${
-                            isOverdue
-                              ? 'bg-rose-50/30 border-rose-200'
-                              : 'bg-emerald-50/20 border-emerald-200'
+                            isReturned
+                              ? 'bg-emerald-50 border-emerald-300'
+                              : isOverdue
+                                ? 'bg-rose-50/30 border-rose-200'
+                                : 'bg-emerald-50/20 border-emerald-200'
                           }`}
                         >
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                  isOverdue
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : 'bg-amber-100 text-amber-800'
+                                  isReturned
+                                    ? 'bg-emerald-600 text-white'
+                                    : isOverdue
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-amber-100 text-amber-800'
                                 }`}
                               >
-                                {isOverdue ? 'Atrasado' : 'Prazo < 24h'}
+                                {isReturned ? 'Devolvido' : isOverdue ? 'Atrasado' : 'Prazo < 24h'}
                               </span>
 
                               <span
@@ -317,6 +366,27 @@ export const checkLoansAndSendEmailAlerts = onSchedule(
                               <Send className="w-3 h-3" />
                               <span>Enviar Mailto</span>
                             </a>
+
+                            {isReturned ? (
+                              <span className="px-3 py-1.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs flex items-center space-x-1">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Devolvido</span>
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => handleMarkReturned(notif.protocolo)}
+                                disabled={returningProtocol === notif.protocolo}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition flex items-center space-x-1"
+                                title="Marcar empréstimo como devolvido"
+                              >
+                                {returningProtocol === notif.protocolo ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>Devolvido</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
