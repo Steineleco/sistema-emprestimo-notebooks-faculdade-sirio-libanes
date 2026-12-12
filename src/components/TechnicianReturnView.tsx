@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Loader2, PackageCheck, Send } from 'lucide-react';
+import { CheckCircle2, Loader2, PackageCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { createReturnRequest } from '../services/userService';
+import { returnLoanTransaction } from '../services/emprestimoService';
 
 /**
- * Tela exclusiva do técnico: ele apenas recebe o notebook e informa o
- * código de devolução (protocolo). Nenhuma alteração é feita diretamente;
- * a devolução vira uma solicitação para o ADM validar e concluir.
+ * Tela exclusiva do técnico: ele recebe o notebook, informa o código de
+ * devolução (protocolo) e o sistema marca o empréstimo como DEVOLVIDO na
+ * hora, voltando o notebook para GUARDADO. O técnico não altera nenhum
+ * outro registro.
  */
 export const TechnicianReturnView: React.FC = () => {
   const { profile } = useAuth();
@@ -18,25 +19,36 @@ export const TechnicianReturnView: React.FC = () => {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!protocolo.trim()) return;
+    const code = protocolo.trim().toUpperCase();
+    if (!code) return;
     setBusy(true);
     setError(null);
     setSuccess(null);
     try {
-      await createReturnRequest({
-        protocolo,
-        tecnicoUid: profile.uid,
-        tecnicoNome: profile.displayName,
-        tecnicoEmail: profile.email,
-        observacoes,
+      await returnLoanTransaction({
+        protocolo: code,
+        tecnicoDevolucao: profile.displayName || profile.email,
+        observacoes: observacoes.trim() || undefined,
+        checklist: {
+          equipamentoLiga: true,
+          carregadorEntregue: true,
+          telaIntegra: true,
+          tecladoTouchpadOk: true,
+          carcacaSemAvarias: true,
+          houveDano: false,
+          observacoes: observacoes.trim() || undefined,
+        },
       });
-      setSuccess(
-        `Solicitação de devolução do protocolo ${protocolo.trim().toUpperCase()} enviada ao ADM para validação.`
-      );
+      setSuccess(`Notebook do protocolo ${code} recebido e empréstimo marcado como DEVOLVIDO.`);
       setProtocolo('');
       setObservacoes('');
-    } catch {
-      setError('Não foi possível enviar a solicitação. Confira o código e tente de novo.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      setError(
+        message.includes('não foi encontrado') || message.includes('já foi finalizado')
+          ? message
+          : 'Não foi possível registrar a devolução. Confira o código e tente de novo.'
+      );
     } finally {
       setBusy(false);
     }
@@ -57,9 +69,8 @@ export const TechnicianReturnView: React.FC = () => {
           </div>
         </div>
         <p className="text-sm text-slate-600 mb-5">
-          Informe o código de devolução (protocolo) do notebook recebido. A
-          devolução é enviada como solicitação para o ADM validar; você não
-          altera registros diretamente.
+          Informe o código de devolução (protocolo) do notebook recebido. Ao
+          confirmar, o empréstimo consta como devolvido no sistema na hora.
         </p>
         <form onSubmit={submit} className="space-y-3">
           <label className="block">
@@ -99,8 +110,8 @@ export const TechnicianReturnView: React.FC = () => {
             disabled={busy}
             className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            Enviar solicitação ao ADM
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackageCheck className="w-4 h-4" />}
+            Confirmar devolução
           </button>
         </form>
       </div>
