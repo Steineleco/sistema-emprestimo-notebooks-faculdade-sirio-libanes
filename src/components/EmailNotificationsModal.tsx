@@ -374,6 +374,21 @@ export const checkLoansAndSendEmailAlerts = onSchedule(
                               <span>Enviar Mailto</span>
                             </a>
 
+                            {!isReturned && loan?.whatsapp && (
+                              <a
+                                href={`https://wa.me/55${loan.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
+                                  `Olá, ${loan.nome}! Aqui é a Central de TI da Faculdade Sírio-Libanês. O notebook ${loan.hostname} (protocolo ${loan.protocolo}) está com a devolução pendente. Pode devolver no balcão de TI, por favor? Apresente o QR Code ou o código ${loan.protocolo}. Obrigado!`
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1eb85a] text-white font-bold text-xs shadow-sm transition flex items-center space-x-1"
+                                title="Chamar aluno no WhatsApp solicitando a devolução"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+
                             {isReturned ? (
                               <span className="px-3 py-1.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs flex items-center space-x-1">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
