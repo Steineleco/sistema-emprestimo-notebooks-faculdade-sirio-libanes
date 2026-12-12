@@ -2,155 +2,172 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   User,
   onAuthStateChanged,
-  signInWithPopup,
-  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
   signOut,
 } from 'firebase/auth';
-import { auth } from '../firebase/config';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../firebase/config';
 import { UserProfile, UserRole } from '../types';
+
+// Único e-mail com papel de administrador master do sistema.
+export const ADM_MASTER_EMAIL = 'ricardo.sisantos@faculdadesiriolibanes.org.br';
+
+export interface RegisterData {
+  nome: string;
+  email: string;
+  senha: string;
+  ra?: string;
+  curso?: string;
+  semestre?: string;
+  whatsapp?: string;
+}
 
 interface AuthContextType {
   currentUser: User | null;
   profile: UserProfile;
   role: UserRole;
-  setRole: (role: UserRole) => void;
   loading: boolean;
-  signInWithGoogle: () => Promise<void>;
+  authModalOpen: boolean;
+  setAuthModalOpen: (open: boolean) => void;
+  signIn: (email: string, senha: string) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
-  simulateStudent: (student: { nome: string; ra: string; email: string; curso: string; semestre: string; whatsapp: string }) => void;
 }
 
-const DEFAULT_STUDENT_PROFILE: UserProfile = {
-  uid: 'demo-student-1',
-  email: 'lucas.silva@faculdadesiriolibanes.org.br',
-  displayName: 'Lucas Henrique Silva',
-  role: 'aluno',
-  ra: '20241045810002',
-  curso: 'Medicina',
-  whatsapp: '(11) 98765-4321',
-};
-
-const DEFAULT_ADMIN_PROFILE: UserProfile = {
-  uid: 'admin-ti-1',
-  email: 'admin.ti@faculdadesiriolibanes.org.br',
-  displayName: 'Administrador Geral TI (Sírio-Libanês)',
-  role: 'ADM',
+const VISITOR_PROFILE: UserProfile = {
+  uid: 'visitante',
+  email: '',
+  displayName: 'Visitante',
+  role: 'visitante',
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function normalizeRole(raw: unknown, email: string): UserRole {
+  if (email.toLowerCase() === ADM_MASTER_EMAIL) return 'ADM';
+  const r = String(raw || '').toLowerCase();
+  if (r === 'adm_master' || r === 'adm' || r === 'admin' || r === 'gestor') return 'ADM';
+  if (r === 'tecnico' || r === 'técnico' || r === 'professor') return 'tecnico';
+  return 'aluno';
+}
+
+async function loadOrCreateProfile(user: User): Promise<UserProfile> {
+  const email = (user.email || '').toLowerCase();
+  const ref = doc(db, 'users', user.uid);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data() as Record<string, unknown>;
+    const role = normalizeRole(data.role, email);
+    // Garante que o ADM master fique gravado com o papel correto.
+    if (email === ADM_MASTER_EMAIL && data.role !== 'ADM_MASTER') {
+      await setDoc(ref, { role: 'ADM_MASTER', updatedAt: serverTimestamp() }, { merge: true });
+    }
+    return {
+      uid: user.uid,
+      email,
+      displayName: String(data.displayName || user.displayName || email),
+      role,
+      ra: data.ra ? String(data.ra) : undefined,
+      curso: data.curso ? String(data.curso) : undefined,
+      semestre: data.semestre ? String(data.semestre) : undefined,
+      whatsapp: data.whatsapp ? String(data.whatsapp) : undefined,
+    };
+  }
+  // Primeiro acesso sem documento: cria o cadastro (aluno, ou ADM master pelo e-mail).
+  const role = normalizeRole(undefined, email);
+  const profile: UserProfile = {
+    uid: user.uid,
+    email,
+    displayName: user.displayName || email,
+    role,
+  };
+  await setDoc(ref, {
+    uid: user.uid,
+    email,
+    displayName: profile.displayName,
+    role: role === 'ADM' ? 'ADM_MASTER' : role,
+    passwordConfigured: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return profile;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const isDevolucaoUrl =
-    typeof window !== 'undefined' &&
-    (new URLSearchParams(window.location.search).get('tab') === 'devolucao' ||
-      new URLSearchParams(window.location.search).get('devolucao') === 'true' ||
-      new URLSearchParams(window.location.search).has('protocolo'));
-
-  const isStudentUrl =
-    !isDevolucaoUrl &&
-    typeof window !== 'undefined' &&
-    (new URLSearchParams(window.location.search).get('aluno') === 'true' ||
-      new URLSearchParams(window.location.search).get('autofill') === 'true');
-
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile>(VISITOR_PROFILE);
   const [loading, setLoading] = useState(true);
-  const [role, setRoleState] = useState<UserRole>(
-    isDevolucaoUrl ? 'tecnico' : isStudentUrl ? 'aluno' : 'ADM'
-  );
-  const [profile, setProfile] = useState<UserProfile>(
-    isDevolucaoUrl
-      ? {
-          uid: 'tecnico-plantao-1',
-          email: 'atendimento.ti@faculdadesiriolibanes.org.br',
-          displayName: 'Central de Atendimento TI (Recepção Presencial)',
-          role: 'tecnico',
-        }
-      : isStudentUrl
-      ? DEFAULT_STUDENT_PROFILE
-      : DEFAULT_ADMIN_PROFILE
-  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
-        const isAdminEmail =
-          user.email === 'rssdasilva8021@gmail.com' ||
-          user.email?.includes('admin');
-        const defaultAssignedRole: UserRole = isAdminEmail ? 'ADM' : 'tecnico';
-
-        setRoleState((prev) => (prev === 'aluno' ? defaultAssignedRole : prev));
-        setProfile((prev) => ({
-          ...prev,
-          uid: user.uid,
-          email: user.email || prev.email,
-          displayName: user.displayName || prev.displayName,
-          role: defaultAssignedRole,
-        }));
+        try {
+          setProfile(await loadOrCreateProfile(user));
+        } catch (err) {
+          console.error('Erro ao carregar perfil cadastrado:', err);
+          setProfile({
+            uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || user.email || 'Usuário',
+            role: normalizeRole(undefined, user.email || ''),
+          });
+        }
+      } else {
+        setProfile(VISITOR_PROFILE);
       }
       setLoading(false);
     });
-
     return () => unsubscribe();
   }, []);
 
-  const setRole = (newRole: UserRole) => {
-    setRoleState(newRole);
-    setProfile((prev) => ({
-      ...prev,
-      role: newRole,
-      displayName:
-        newRole === 'ADM'
-          ? 'Administrador Geral TI'
-          : newRole === 'tecnico'
-          ? 'Técnico Especialista em TI'
-          : 'Lucas Henrique Silva (Aluno)',
-      email:
-        newRole === 'ADM'
-          ? 'admin.ti@faculdadesiriolibanes.org.br'
-          : newRole === 'tecnico'
-          ? 'suporte.ti@faculdadesiriolibanes.org.br'
-          : 'lucas.silva@faculdadesiriolibanes.org.br',
-    }));
+  const signIn = async (email: string, senha: string) => {
+    await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
   };
 
-  const simulateStudent = (student: {
-    nome: string;
-    ra: string;
-    email: string;
-    curso: string;
-    semestre: string;
-    whatsapp: string;
-  }) => {
-    setRoleState('aluno');
+  const register = async (data: RegisterData) => {
+    const email = data.email.trim().toLowerCase();
+    const cred = await createUserWithEmailAndPassword(auth, email, data.senha);
+    await updateProfile(cred.user, { displayName: data.nome.trim() });
+    const role = normalizeRole(undefined, email);
+    await setDoc(doc(db, 'users', cred.user.uid), {
+      uid: cred.user.uid,
+      email,
+      displayName: data.nome.trim(),
+      displayNameLower: data.nome.trim().toLowerCase(),
+      role: role === 'ADM' ? 'ADM_MASTER' : role,
+      ra: data.ra || '',
+      curso: data.curso || '',
+      semestre: data.semestre || '',
+      whatsapp: data.whatsapp || '',
+      passwordConfigured: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
     setProfile({
-      uid: `student-${student.ra}`,
-      displayName: student.nome,
-      email: student.email,
-      ra: student.ra,
-      curso: student.curso,
-      whatsapp: student.whatsapp,
-      role: 'aluno',
+      uid: cred.user.uid,
+      email,
+      displayName: data.nome.trim(),
+      role,
+      ra: data.ra,
+      curso: data.curso,
+      semestre: data.semestre,
+      whatsapp: data.whatsapp,
     });
   };
 
-  const handleSignInWithGoogle = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error('Erro ao autenticar com Google:', error);
-    }
+  const resetPassword = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.trim().toLowerCase());
   };
 
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      setRoleState('aluno');
-      setProfile(DEFAULT_STUDENT_PROFILE);
-    } catch (error) {
-      console.error('Erro ao deslogar:', error);
-    }
+  const logout = async () => {
+    await signOut(auth);
+    setProfile(VISITOR_PROFILE);
   };
 
   return (
@@ -158,12 +175,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         currentUser,
         profile,
-        role,
-        setRole,
+        role: profile.role,
         loading,
-        signInWithGoogle: handleSignInWithGoogle,
-        logout: handleLogout,
-        simulateStudent,
+        authModalOpen,
+        setAuthModalOpen,
+        signIn,
+        register,
+        resetPassword,
+        logout,
       }}
     >
       {children}
