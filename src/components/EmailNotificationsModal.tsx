@@ -80,10 +80,17 @@ export const EmailNotificationsModal: React.FC<EmailNotificationsModalProps> = (
     }
   };
 
-  // Contadores
+  // Contadores (empréstimo devolvido sai dos alertas críticos)
+  const isProtocolReturned = (protocolo: string) =>
+    loans.find((l) => l.protocolo === protocolo)?.status === 'DEVOLVIDO' ||
+    returnedProtocols.has(protocolo);
   const totalAlertas = notifications.length;
-  const alertasVencimento = notifications.filter((n) => n.tipoAlerta === 'PROXIMO_VENCIMENTO').length;
-  const alertasAtraso = notifications.filter((n) => n.tipoAlerta === 'ATRASADO').length;
+  const alertasVencimento = notifications.filter(
+    (n) => n.tipoAlerta === 'PROXIMO_VENCIMENTO' && !isProtocolReturned(n.protocolo)
+  ).length;
+  const alertasAtraso = notifications.filter(
+    (n) => n.tipoAlerta === 'ATRASADO' && !isProtocolReturned(n.protocolo)
+  ).length;
 
   const handleRunManualCheck = async () => {
     setRunningCheck(true);
