@@ -48,7 +48,7 @@ export interface Emprestimo {
   updatedAt?: string;
 }
 
-export type UserRole = 'aluno' | 'tecnico' | 'ADM';
+export type UserRole = 'visitante' | 'aluno' | 'tecnico' | 'ADM';
 
 export interface UserProfile {
   uid: string;
@@ -57,6 +57,7 @@ export interface UserProfile {
   role: UserRole;
   ra?: string;
   curso?: string;
+  semestre?: string;
   whatsapp?: string;
 }
 
