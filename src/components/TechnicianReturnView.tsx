@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Loader2, PackageCheck } from 'lucide-react';
+import { Bell, CheckCircle2, Loader2, PackageCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { returnLoanTransaction } from '../services/emprestimoService';
+import { EmailNotification, Emprestimo } from '../types';
+import { EmailNotificationsModal } from './EmailNotificationsModal';
 
 /**
  * Tela exclusiva do técnico: ele recebe o notebook, informa o código de
@@ -9,7 +11,16 @@ import { returnLoanTransaction } from '../services/emprestimoService';
  * hora, voltando o notebook para GUARDADO. O técnico não altera nenhum
  * outro registro.
  */
-export const TechnicianReturnView: React.FC = () => {
+interface TechnicianReturnViewProps {
+  notifications?: EmailNotification[];
+  loans?: Emprestimo[];
+}
+
+export const TechnicianReturnView: React.FC<TechnicianReturnViewProps> = ({
+  notifications = [],
+  loans = [],
+}) => {
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const { profile } = useAuth();
   const [protocolo, setProtocolo] = useState('');
   const [observacoes, setObservacoes] = useState('');
@@ -72,6 +83,13 @@ export const TechnicianReturnView: React.FC = () => {
           Informe o código de devolução (protocolo) do notebook recebido. Ao
           confirmar, o empréstimo consta como devolvido no sistema na hora.
         </p>
+        <button
+          onClick={() => setAlertsOpen(true)}
+          className="mb-5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2"
+        >
+          <Bell className="w-4 h-4" />
+          <span>Alertas de atraso: enviar e-mail / WhatsApp ao aluno</span>
+        </button>
         <form onSubmit={submit} className="space-y-3">
           <label className="block">
             <span className="text-xs font-semibold text-slate-600">
@@ -115,6 +133,13 @@ export const TechnicianReturnView: React.FC = () => {
           </button>
         </form>
       </div>
+      {alertsOpen && (
+        <EmailNotificationsModal
+          notifications={notifications}
+          loans={loans}
+          onClose={() => setAlertsOpen(false)}
+        />
+      )}
     </div>
   );
 };
