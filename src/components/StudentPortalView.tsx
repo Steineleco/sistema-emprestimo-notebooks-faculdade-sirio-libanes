@@ -30,7 +30,7 @@ import {
 import {
   createLoanTransaction,
   checkStudentActiveLoan,
-  checkStudentAlreadySubmitted,
+  subscribeStudentActiveLoan,
 } from '../services/emprestimoService';
 import {
   REGISTERED_STUDENTS,
@@ -272,73 +272,42 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
     }
   }, [dataPrevistaDevolucao]);
 
-  // Checagem em tempo real:
-  // 1. Cada aluno só pode preencher o formulário 1 única vez
-  // 2. Empréstimo em aberto
+  // Checagem em tempo real: empréstimo em aberto bloqueia nova reserva;
+  // depois de devolver, o aluno pode solicitar de novo.
   useEffect(() => {
     const cleanRa = ra.replace(/\D/g, '');
     const cleanEmail = email.trim().toLowerCase();
-
-    // Checagem se já atingiu 14 dígitos numéricos ou se tem e-mail institucional
-    if (cleanRa.length === 14 || (cleanEmail.includes('@') && cleanEmail.endsWith('@faculdadesiriolibanes.org.br'))) {
+    if (cleanRa.length === 14 || cleanEmail.endsWith('@faculdadesiriolibanes.org.br')) {
       let isMounted = true;
       setCheckingEligibility(true);
-
       const timer = setTimeout(async () => {
         try {
-          // 1. Verificar se o aluno já preencheu o formulário anteriormente (Regra de 1x por aluno)
-          const alreadySubmitted = await checkStudentAlreadySubmitted(cleanRa, cleanEmail, nome);
-          if (!isMounted) return;
-
-          if (alreadySubmitted) {
-            setAlreadySubmittedBlock(alreadySubmitted);
-          } else {
-            // Verificar no localStorage local
-            const localSubmitted = localStorage.getItem(`aluno_submetido_${cleanRa}`);
-            if (localSubmitted) {
-              setAlreadySubmittedBlock({
-                id: 'local',
-                protocolo: localStorage.getItem(`aluno_ultimo_protocolo_${cleanRa}`) || 'Registrado',
-                nome,
-                ra: cleanRa,
-                curso,
-                semestre,
-                email,
-                whatsapp,
-                hostname,
-                dataSaida: new Date().toISOString(),
-                dataPrevistaDevolucao: new Date().toISOString(),
-                status: 'ABERTO',
-                tecnicoSaida: 'Autoatendimento',
-              });
-            } else {
-              setAlreadySubmittedBlock(null);
-            }
-          }
-
-          // 2. Verificar se possui empréstimo ativo
           const activeLoan = await checkStudentActiveLoan(cleanRa, cleanEmail);
-          if (isMounted) {
-            setActiveLoanBlock(activeLoan);
-          }
+          if (isMounted) setActiveLoanBlock(activeLoan);
         } catch (err) {
-          console.warn('Erro ao verificar elegibilidade do aluno:', err);
+          console.warn('Erro ao verificar empréstimo ativo do aluno:', err);
         } finally {
-          if (isMounted) {
-            setCheckingEligibility(false);
-          }
+          if (isMounted) setCheckingEligibility(false);
         }
       }, 350);
-
       return () => {
         isMounted = false;
         clearTimeout(timer);
       };
-    } else {
-      setActiveLoanBlock(null);
-      setAlreadySubmittedBlock(null);
     }
-  }, [ra, email, nome]);
+    setActiveLoanBlock(null);
+  }, [ra, email]);
+
+  // Perfil do aluno: empréstimo ativo em tempo real (notebook reservado,
+  // QR Code e código de devolução sempre visíveis enquanto não devolver).
+  const [myActiveLoan, setMyActiveLoan] = useState<Emprestimo | null>(null);
+  useEffect(() => {
+    if (!currentUser || profile.role !== 'aluno') {
+      setMyActiveLoan(null);
+      return;
+    }
+    return subscribeStudentActiveLoan(profile.uid, profile.email, setMyActiveLoan);
+  }, [currentUser, profile.uid, profile.email, profile.role]);
 
   // Validações
   const isEmailValid = email.trim().toLowerCase().endsWith('@faculdadesiriolibanes.org.br');
@@ -353,7 +322,6 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
     Boolean(hostname) &&
     Boolean(dataPrevistaDevolucao) &&
     termoAceito &&
-    !alreadySubmittedBlock &&
     !activeLoanBlock &&
     !checkingEligibility;
 
@@ -380,6 +348,12 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
       else if (!isRaValid) setErrorMessage('O RA deve conter exatamente 14 caracteres numéricos.');
       else if (!isWhatsappValid) setErrorMessage('Informe um WhatsApp válido com DDD.');
       else if (activeLoanBlock) setErrorMessage('Você já possui um empréstimo em aberto.');
+      return;
+    }
+
+    if (!currentUser) {
+      setErrorMessage('Entre ou cadastre seu perfil de aluno para reservar o notebook. O QR Code e o código de devolução ficam no seu perfil.');
+      setAuthModalOpen(true);
       return;
     }
 
@@ -478,10 +452,35 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                 Identificação do Aluno & Notebook
               </h2>
               <p className="text-emerald-100 text-xs sm:text-sm mt-1 max-w-xl leading-relaxed">
-                Ao colocar seu <strong>Nome Completo</strong>, os demais dados acadêmicos são trazidos automaticamente. O <strong>RA</strong> utiliza 14 caracteres numéricos e <strong>cada aluno pode preencher o formulário apenas 1 única vez</strong>.
+                Ao colocar seu <strong>Nome Completo</strong>, os demais dados acadêmicos são trazidos automaticamente. O <strong>RA</strong> utiliza 14 caracteres numéricos e <strong>ao selecionar o hostname e confirmar, o notebook fica reservado para você</strong>, com QR Code e código de devolução no seu perfil.
               </p>
             </div>
           </div>
+
+          {/* Perfil do aluno: notebook reservado + QR Code/código de devolução */}
+          {myActiveLoan && (
+            <div className="bg-white border-2 border-emerald-500 rounded-3xl p-5 shadow-md space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                Notebook reservado para você
+              </div>
+              <div className="text-base font-black text-slate-900">
+                {myActiveLoan.hostname} — {myActiveLoan.nome}
+              </div>
+              <div className="text-xs text-slate-600">
+                Reservado em {new Date(myActiveLoan.dataSaida).toLocaleString('pt-BR')} ·
+                devolução prevista {new Date(myActiveLoan.dataPrevistaDevolucao).toLocaleString('pt-BR')}
+              </div>
+              <div className="text-xs text-slate-600">
+                Código de devolução: <strong className="font-mono">{myActiveLoan.protocolo}</strong>
+              </div>
+              <button
+                onClick={() => setCreatedLoan(myActiveLoan)}
+                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition"
+              >
+                Ver QR Code de devolução
+              </button>
+            </div>
+          )}
 
           {/* Componente de Status ao Vivo: Disponibilidade na Unidade (Unidade vs. Total) */}
           <LiveAvailabilityCard
@@ -525,7 +524,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({ onAdminAcc
                   {alreadySubmittedBlock.protocolo}
                 </div>
                 <p className="font-medium text-amber-800 pt-1">
-                  Por norma institucional da TI da Faculdade Sírio-Libanês, <strong>cada aluno pode preencher o formulário apenas 1 única vez</strong>. Caso necessite de alteração ou suporte, dirija-se presencialmente ao balcão de TI.
+                  Por norma institucional da TI da Faculdade Sírio-Libanês, <strong>ao selecionar o hostname e confirmar, o notebook fica reservado para você</strong>, com QR Code e código de devolução no seu perfil. Caso necessite de alteração ou suporte, dirija-se presencialmente ao balcão de TI.
                 </p>
               </div>
             </div>
