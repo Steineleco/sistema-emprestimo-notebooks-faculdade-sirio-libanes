@@ -164,8 +164,11 @@ export async function createLoanTransaction(
     const createdLoan = await runTransaction(db, async (transaction) => {
       const nowIso = new Date().toISOString();
 
-      // 1. Verificar disponibilidade do notebook
+      // Leituras primeiro: transação do Firestore exige ler antes de escrever
       const notebookDoc = await transaction.get(notebookRef);
+      const counterDoc = await transaction.get(counterRef);
+
+      // 1. Verificar disponibilidade do notebook
       if (!notebookDoc.exists()) {
         // Se inserido manualmente com F ou H e ainda não cadastrado, cria automaticamente no inventário
         transaction.set(notebookRef, {
@@ -193,7 +196,6 @@ export async function createLoanTransaction(
       }
 
       // 2. Obter ou incrementar sequencial do dia
-      const counterDoc = await transaction.get(counterRef);
       let seqNumber = 1;
       if (counterDoc.exists()) {
         seqNumber = (counterDoc.data().seq || 0) + 1;
