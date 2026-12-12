@@ -61,12 +61,21 @@ service cloud.firestore {
     // na devolução, o técnico só volta o status do notebook.
     match /notebooks/{id} {
       allow read: if true;
-      allow create, delete: if isAdmin();
+      allow delete: if isAdmin();
+      // Aluno logado seleciona o hostname e confirma: notebook fica
+      // reservado/emprestado para ele (só status e updatedAt).
+      allow create: if isAdmin()
+        || (isSignedIn() && request.resource.data.status == 'EMPRESTADO');
       allow update: if isAdmin()
         || (isTecnico()
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'observacoes', 'updatedAt'])
-            && request.resource.data.status in ['GUARDADO', 'MANUTENCAO']);
+            && request.resource.data.status in ['GUARDADO', 'MANUTENCAO'])
+        || (isSignedIn()
+            && resource.data.status == 'GUARDADO'
+            && request.resource.data.status == 'EMPRESTADO'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'updatedAt']));
     }
 
     // Empréstimos: leitura da equipe/dono; criação validada; delete só ADM.
@@ -74,7 +83,8 @@ service cloud.firestore {
     // atualizando somente os campos da devolução.
     match /emprestimos/{id} {
       allow read: if isAdmin() || isTecnico()
-        || (isSignedIn() && resource.data.alunoUid == request.auth.uid);
+        || (isSignedIn() && (resource.data.alunoUid == request.auth.uid
+            || resource.data.email == request.auth.token.email));
       allow create: if isSignedIn() || request.resource.data.status == 'ABERTO';
       allow update: if isAdmin()
         || (isTecnico()
@@ -99,10 +109,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Alertas de atraso: técnico e ADM veem e geram; aluno vê os dele.
     match /notifications/{id} {
-      allow read: if isAdmin()
+      allow read: if isAdmin() || isTecnico()
         || (isSignedIn() && resource.data.destinatarioEmail == request.auth.token.email);
-      allow write: if isAdmin();
+      allow write: if isAdmin() || isTecnico();
     }
 
     match /counters/{id} {
