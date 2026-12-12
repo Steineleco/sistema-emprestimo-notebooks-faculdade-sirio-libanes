@@ -1,18 +1,112 @@
-rules_version='2'
+rules_version = '2';
+
+// SENFSL — Central de Empréstimo de Notebooks (Faculdade Sírio-Libanês)
+// Regras por papel, equivalentes às publicadas no banco (default), com:
+// - leitura autenticada de `users` para validar o cadastro do aluno pelo nome;
+// - coleção `solicitacoes`: técnico autenticado cria solicitação de devolução,
+//   somente o ADM lê/altera (técnico e aluno não alteram registros).
+// ADM master: ricardo.sisantos@faculdadesiriolibanes.org.br
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmMaster() {
+      return isSignedIn()
+        && request.auth.token.email == 'ricardo.sisantos@faculdadesiriolibanes.org.br';
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(roles) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().role in roles;
+    }
+
+    function isAdmin() {
+      return isAdmMaster() || hasRole(['ADM_MASTER', 'ADM', 'admin', 'gestor']);
+    }
+
+    function isTecnico() {
+      return hasRole(['tecnico', 'professor']);
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Perfis cadastrados: aluno, técnico e ADM.
+    match /users/{uid} {
+      // Leitura autenticada: valida o cadastro do aluno pelo nome no formulário.
+      allow read: if isSignedIn();
+      // Cadastro: o próprio usuário cria o seu documento; ADM cria qualquer um.
+      allow create: if isOwner(uid) || isAdmin();
+      // Atualização: o próprio (sem trocar o próprio papel) ou o ADM.
+      allow update: if isAdmin()
+        || (isOwner(uid)
+            && request.resource.data.role == resource.data.role);
+      // Exclusão de técnicos e alunos: somente ADM.
+      allow delete: if isAdmin();
+    }
+
+    // Inventário: disponibilidade pública para o aluno; escrita só ADM.
+    match /notebooks/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Empréstimos: leitura da equipe/dono; criação validada; delete só ADM.
+    match /emprestimos/{id} {
+      allow read: if isAdmin() || isTecnico()
+        || (isSignedIn() && resource.data.alunoUid == request.auth.uid);
+      allow create: if isSignedIn() || request.resource.data.status == 'ABERTO';
+      allow update: if isAdmin();
+      allow delete: if isAdmMaster();
+    }
+
+    // Solicitação pública do aluno (formulário/QR Code), com validação básica.
+    match /student_submissions/{id} {
+      allow create: if request.resource.data.keys().hasAll(['nome', 'email']);
+      allow read, update: if isAdmin();
+      allow delete: if isAdmMaster();
+    }
+
+    // Solicitações do técnico (devolução por código): cria, não altera nada.
+    match /solicitacoes/{id} {
+      allow create: if isTecnico() || isAdmin();
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /audit_logs/{id} {
+      allow create: if isSignedIn();
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /notifications/{id} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.destinatarioEmail == request.auth.token.email);
+      allow write: if isAdmin();
+    }
+
+    match /counters/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /backup_logs/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Negação padrão para qualquer outra coleção.
     match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 11, 8);
+      allow read, write: if false;
     }
   }
 }
