@@ -14,12 +14,11 @@ import {
   Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { UserRole } from '../types';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
 interface NavbarProps {
-  activeTab: 'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria';
-  setActiveTab: (tab: 'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria') => void;
+  activeTab: 'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria' | 'usuarios';
+  setActiveTab: (tab: 'solicitacao' | 'devolucao' | 'inventario' | 'dashboard' | 'auditoria' | 'usuarios') => void;
   openLoansCount: number;
   delayedLoansCount: number;
 }
@@ -30,7 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   openLoansCount,
   delayedLoansCount,
 }) => {
-  const { role, setRole, profile, currentUser, signInWithGoogle, logout } = useAuth();
+  const { role, profile, currentUser, logout, setAuthModalOpen } = useAuth();
   const { isOnline } = useNetworkStatus();
 
   return (
@@ -91,49 +90,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Role Switcher & User Profile */}
+          {/* Perfil cadastrado / acesso */}
           <div className="flex items-center space-x-3">
-            {/* Quick Role Switcher Pill */}
-            <div className="flex items-center bg-emerald-900/80 p-1 rounded-xl border border-emerald-700/60 shadow-inner">
-              <span className="text-[11px] font-medium text-emerald-300 px-2 hidden md:inline">
-                Perfil:
-              </span>
-              {(['aluno', 'tecnico', 'ADM'] as UserRole[]).map((r) => {
-                const isActive = role === r;
-                return (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      setRole(r);
-                      if (r === 'aluno' && activeTab !== 'solicitacao') {
-                        setActiveTab('solicitacao');
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-150 flex items-center space-x-1 ${
-                      isActive
-                        ? 'bg-emerald-500 text-emerald-950 shadow-sm'
-                        : 'text-emerald-200 hover:text-white hover:bg-emerald-800/60'
-                    }`}
-                    title={`Alternar para perfil de ${r}`}
-                  >
-                    {r === 'aluno' && <GraduationCap className="w-3.5 h-3.5" />}
-                    {r === 'tecnico' && <Wrench className="w-3.5 h-3.5" />}
-                    {r === 'ADM' && <UserCheck className="w-3.5 h-3.5" />}
-                    <span className="capitalize">{r === 'ADM' ? 'ADM' : r}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Google Auth Status */}
             {currentUser ? (
-              <div className="hidden sm:flex items-center space-x-2 bg-emerald-900/40 px-2.5 py-1 rounded-lg border border-emerald-800">
+              <div className="flex items-center space-x-2 bg-emerald-900/40 px-2.5 py-1 rounded-lg border border-emerald-800">
                 <div className="w-6 h-6 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white">
-                  {currentUser.displayName?.charAt(0) || 'U'}
+                  {(profile.displayName || profile.email || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div className="text-left text-xs">
-                  <div className="font-medium text-emerald-100 truncate max-w-[120px]">
-                    {currentUser.displayName || currentUser.email}
+                  <div className="font-medium text-emerald-100 truncate max-w-[160px]">
+                    {profile.displayName || profile.email}
+                  </div>
+                  <div className="text-[10px] text-emerald-300 uppercase tracking-wide">
+                    {role === 'ADM' ? 'ADM' : role === 'tecnico' ? 'Técnico' : 'Aluno'}
                   </div>
                 </div>
                 <button
@@ -145,10 +114,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             ) : (
               <button
-                onClick={signInWithGoogle}
-                className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-800/80 hover:bg-emerald-700/80 text-emerald-100 text-xs font-medium rounded-lg border border-emerald-600/60 transition shadow-sm"
+                onClick={() => setAuthModalOpen(true)}
+                className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold rounded-lg transition shadow-sm"
               >
-                <span>Login Google</span>
+                <span>Entrar / Cadastrar</span>
               </button>
             )}
           </div>
@@ -156,6 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Navigation Tabs */}
         <nav className="flex space-x-1 sm:space-x-2 py-2 overflow-x-auto scrollbar-none">
+          {role !== 'tecnico' && (
           <button
             onClick={() => setActiveTab('solicitacao')}
             className={`px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-2 whitespace-nowrap ${
@@ -170,6 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               Aluno
             </span>
           </button>
+          )}
 
           {role === 'ADM' || role === 'tecnico' ? (
             <>
@@ -196,6 +167,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
               </button>
 
+              {role === 'ADM' && (
+              <>
               <button
                 onClick={() => setActiveTab('inventario')}
                 className={`px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-2 whitespace-nowrap ${
@@ -237,10 +210,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ADM
                 </span>
               </button>
+
+              <button
+                onClick={() => setActiveTab('usuarios')}
+                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center space-x-2 whitespace-nowrap ${
+                  activeTab === 'usuarios'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-emerald-200 hover:text-white hover:bg-emerald-900/60'
+                }`}
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>Usuários Cadastrados</span>
+                <span className="text-[10px] bg-emerald-400 text-emerald-950 px-1.5 py-0.2 rounded font-black font-mono">
+                  ADM
+                </span>
+              </button>
+              </>
+              )}
             </>
           ) : (
             <div className="flex items-center text-xs text-emerald-300/90 px-3 py-2 italic font-medium">
-              *Acesso exclusivo ao autoatendimento do Aluno. Alterne o perfil para ADM ou Técnico no topo para visualizar as ferramentas administrativas.
+              *Autoatendimento do aluno. Técnicos e ADM acessam suas ferramentas entrando com o perfil cadastrado.
             </div>
           )}
         </nav>
