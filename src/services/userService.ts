@@ -3,11 +3,15 @@ import {
   doc,
   getDocs,
   deleteDoc,
+  setDoc,
+  serverTimestamp,
   query,
   where,
   limit,
 } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { db, firebaseConfig } from '../firebase/config';
 import { UserProfile } from '../types';
 
 export interface RegisteredUser extends UserProfile {
@@ -84,3 +88,39 @@ export async function deleteRegisteredUser(id: string): Promise<void> {
   await deleteDoc(doc(db, 'users', id));
 }
 
+
+
+/**
+ * Cadastro de técnico pelo ADM: cria o login (e-mail/senha) numa instância
+ * secundária do Firebase para não derrubar a sessão do ADM, e grava o
+ * perfil com papel tecnico.
+ */
+export async function registerTecnico(data: {
+  nome: string;
+  email: string;
+  senha: string;
+  whatsapp?: string;
+}): Promise<void> {
+  const secondary = initializeApp(firebaseConfig, `senfsl-tecnico-${Date.now()}`);
+  try {
+    const secondaryAuth = getAuth(secondary);
+    const credential = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      data.email.trim().toLowerCase(),
+      data.senha
+    );
+    await setDoc(doc(db, 'users', credential.user.uid), {
+      uid: credential.user.uid,
+      email: data.email.trim().toLowerCase(),
+      displayName: data.nome.trim(),
+      displayNameLower: data.nome.trim().toLowerCase(),
+      role: 'tecnico',
+      whatsapp: data.whatsapp?.trim() || '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await signOut(secondaryAuth);
+  } finally {
+    await deleteApp(secondary).catch(() => {});
+  }
+}
