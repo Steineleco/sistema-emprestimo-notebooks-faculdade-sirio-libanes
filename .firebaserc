@@ -1,8 +1,0 @@
-{
-  "projects": {
-    "default": "emprestimo-de-notebooks-alunos",
-    "emprestimo-noteboks-alunos": "emprestimo-notebooks-fsl"
-  },
-  "targets": {},
-  "etags": {}
-}
